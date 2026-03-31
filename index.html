@@ -1,0 +1,1525 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>แอพชาวนา v3.3</title>
+<link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+<style>
+  * { -webkit-tap-highlight-color: transparent; }
+  body { margin:0; padding:0; background:#F5F5F0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  #root { display:flex; justify-content:center; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://unpkg.com/lucide-react@0.383.0/dist/umd/lucide-react.min.js" crossorigin></script>
+
+<script type="text/babel" data-type="module">
+const { useState } = React;
+const { Home, Leaf, TrendingUp, CalendarDays, Newspaper, Phone, AlertTriangle, Skull, DollarSign, ThumbsDown, Sprout, BadgeCheck, Wheat, Droplets, Receipt, PiggyBank, ChevronRight, CircleCheck, Circle, Clock, ShieldCheck, Eye, FileText, Camera, PenLine, Tractor, Scissors, MessageCircle, HelpCircle, ArrowRight, Star, Ban, FlaskConical, Flame, CircleDot, Shield, Bug, Ruler, TreePine, Wind, Package, Users, Pipette, Beaker, HeartPulse, Glasses, ChevronDown, ChevronUp, BookOpen, Shovel, Trees } = lucideReact;
+
+  Home, Leaf, TrendingUp, CalendarDays, Newspaper, Phone,
+  AlertTriangle, Skull, DollarSign, ThumbsDown, Sprout,
+  BadgeCheck, Wheat, Droplets, Receipt, PiggyBank,
+  ChevronRight, CircleCheck, Circle, Clock, ShieldCheck,
+  Eye, FileText, Camera, PenLine, Tractor, Scissors,
+  MessageCircle, HelpCircle, ArrowRight, Star, Ban,
+  FlaskConical, Flame, CircleDot, Shield, Bug, Ruler,
+  TreePine, Wind, Package, Users, Pipette, Beaker,
+  HeartPulse, Glasses, ChevronDown, ChevronUp,
+  BookOpen, Shovel, Trees,
+} from "lucide-react";
+
+/* ─── Design Tokens ─── */
+const C = {
+  pri:"#1B5E20", priL:"#4CAF50", gold:"#F9A825", brown:"#5D4037",
+  blue:"#1565C0", teal:"#00897B", orange:"#E65100", red:"#C62828",
+  cream:"#FFF8E1", bg:"#F5F5F0", white:"#FFF", dark:"#212121",
+  mid:"#616161", light:"#9E9E9E", bdr:"#E0E0E0", purple:"#6A1B9A",
+};
+
+const SOWING = "27 เมษายน 2569";
+const APP_VERSION = "3.3";
+
+/* ─── Standard Colors ─── */
+const STD = {
+  SRP:  {name:"SRP",  c:"#00897B"},
+  IFOAM:{name:"IFOAM",c:"#1B5E20"},
+  GS:   {name:"Gold Standard",c:"#E65100"},
+  HUM:  {name:"Humate USA",c:"#5D4037"},
+};
+
+/* ─── Shared Components ─── */
+const Ic = ({icon:X, size=20, color=C.pri}) => <X size={size} color={color} strokeWidth={2} className="flex-shrink-0"/>;
+
+const Card = ({children, hl, className=""}) => (
+  <div className={`rounded-2xl p-4 mb-3 ${className}`}
+    style={{background:hl?C.cream:C.white, border:hl?`2px solid ${C.gold}`:`1px solid ${C.bdr}`, boxShadow:"0 1px 6px #0000000a"}}
+  >{children}</div>
+);
+
+const StdTag = ({std}) => (
+  <span className="inline-block rounded-full px-2 py-0.5 text-xs font-bold mr-1 mb-1"
+    style={{background:`${std.c}15`, color:std.c, border:`1px solid ${std.c}40`}}>{std.name}</span>
+);
+
+const ProgressRing = ({pct, size=80, color=C.pri}) => {
+  const r=32, circ=2*Math.PI*r;
+  return (
+    <svg width={size} height={size} viewBox="0 0 80 80">
+      <circle cx="40" cy="40" r={r} fill="none" stroke={C.bdr} strokeWidth="8"/>
+      <circle cx="40" cy="40" r={r} fill="none" stroke={color} strokeWidth="8"
+        strokeDasharray={circ} strokeDashoffset={circ*(1-pct/100)}
+        strokeLinecap="round" transform="rotate(-90 40 40)" style={{transition:"stroke-dashoffset .5s"}}/>
+      <text x="40" y="44" textAnchor="middle" fontSize="18" fontWeight="bold" fill={color}>{pct}%</text>
+    </svg>
+  );
+};
+
+/* ─── Rice Varieties (common Thai varieties) ─── */
+const RICE_VARIETIES = [
+  "กข6","กข15","กข43","กข49","กข57","กข79","กข85","กข87",
+  "ขาวดอกมะลิ 105","ปทุมธานี 1","กข แม่โจ้ 2","สังข์หยด","ไรซ์เบอร์รี่","หอมมะลิแดง","อื่นๆ",
+];
+
+/* ═══════════════════════════════════════════
+   TAB 1: หน้าหลัก (ข้อมูลแปลง + ปัญหา + ได้อะไร)
+   ═══════════════════════════════════════════ */
+const HomeTab = () => {
+  /* ── Plot state ── */
+  const [plots, setPlots] = useState([]);
+  const [showForm, setShowForm] = useState(false);
+  const [editIdx, setEditIdx] = useState(null); // null = add new, number = edit index
+  const emptyPlot = {name:"", rai:"", gps:"", variety:RICE_VARIETIES[0], sowDay:27, sowMonth:3, sowYear:2026, owner:"", phone:""};
+  const [form, setForm] = useState({...emptyPlot});
+
+  const openAdd = () => {setForm({...emptyPlot});setEditIdx(null);setShowForm(true);};
+  const openEdit = (i) => {setForm({...plots[i]});setEditIdx(i);setShowForm(true);};
+  const savePlot = () => {
+    if(!form.name.trim()) return;
+    if(editIdx!==null){
+      setPlots(p=>{const n=[...p];n[editIdx]={...form};return n;});
+    } else {
+      setPlots(p=>[...p,{...form}]);
+    }
+    setShowForm(false);
+  };
+  const removePlot = (i) => setPlots(p=>p.filter((_,j)=>j!==i));
+  const upd = (k,v) => setForm(f=>({...f,[k]:v}));
+
+  /* ── Input style helper ── */
+  const inp = {width:"100%", borderRadius:12, padding:"10px 14px", fontSize:15, border:`1px solid ${C.bdr}`, background:C.white, outline:"none"};
+
+  return (
+  <div>
+    {/* Hero */}
+    <div className="rounded-2xl p-5 mb-4" style={{background:`linear-gradient(135deg,${C.pri},${C.priL})`}}>
+      <div className="text-center text-white">
+        <p className="text-sm opacity-80">โครงการเกษตรฟื้นฟู v{APP_VERSION}</p>
+        <h1 className="text-2xl font-bold my-1">ทำนาแบบใหม่ รายได้เพิ่ม</h1>
+        <p className="text-base opacity-90">วันหว่าน: {SOWING}</p>
+        <div className="flex justify-center gap-2 mt-3">
+          <StdTag std={STD.SRP}/><StdTag std={{name:"IFOAM",c:"#fff"}}/><StdTag std={{name:"Gold Standard",c:"#FFD54F"}}/>
+        </div>
+      </div>
+    </div>
+
+    {/* ═══ ข้อมูลแปลง ═══ */}
+    <div className="flex items-center justify-between mb-3 mt-5">
+      <div className="flex items-center gap-2">
+        <Ic icon={Tractor} size={22} color={C.pri}/>
+        <h2 className="text-lg font-bold" style={{color:C.pri}}>ข้อมูลแปลงนา</h2>
+      </div>
+      <button onClick={openAdd}
+        className="rounded-full px-3 py-1.5 text-sm font-bold"
+        style={{background:C.cream, color:C.gold, border:`2px solid ${C.gold}`, cursor:"pointer"}}>
+        + เพิ่มแปลง
+      </button>
+    </div>
+
+    {/* Plot List */}
+    {plots.length===0 && !showForm && (
+      <Card>
+        <div className="text-center py-4">
+          <Ic icon={Tractor} size={36} color={C.light}/>
+          <p className="text-sm mt-2" style={{color:C.mid}}>ยังไม่มีข้อมูลแปลง</p>
+          <button onClick={openAdd}
+            className="mt-3 rounded-xl px-5 py-2 text-sm font-bold text-white"
+            style={{background:C.pri, border:"none", cursor:"pointer"}}>
+            เพิ่มแปลงแรก
+          </button>
+        </div>
+      </Card>
+    )}
+
+    {plots.map((pl,i)=>(
+      <Card key={i}>
+        <div className="flex items-start gap-3">
+          <div className="w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0" style={{background:`${C.pri}12`}}>
+            <Ic icon={Sprout} size={22} color={C.pri}/>
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-start justify-between">
+              <div>
+                <div className="font-bold text-base" style={{color:C.dark}}>{pl.name}</div>
+                <div className="text-sm" style={{color:C.mid}}>{pl.rai} ไร่</div>
+              </div>
+              <div className="flex gap-1 flex-shrink-0 ml-2">
+                <button onClick={()=>openEdit(i)} className="rounded-lg px-2 py-1 text-xs font-bold"
+                  style={{background:`${C.blue}15`, color:C.blue, border:"none", cursor:"pointer"}}>แก้ไข</button>
+                <button onClick={()=>removePlot(i)} className="rounded-lg px-2 py-1 text-xs font-bold"
+                  style={{background:`${C.red}15`, color:C.red, border:"none", cursor:"pointer"}}>ลบ</button>
+              </div>
+            </div>
+            <div className="mt-2 space-y-1">
+              {pl.variety && <div className="flex items-center gap-2 text-sm"><Ic icon={Wheat} size={14} color={C.gold}/><span style={{color:C.mid}}>พันธุ์: <b style={{color:C.dark}}>{pl.variety}</b></span></div>}
+              {pl.gps && <div className="flex items-center gap-2 text-sm"><Ic icon={Eye} size={14} color={C.teal}/><span style={{color:C.mid}}>GPS: <b style={{color:C.dark}}>{pl.gps}</b></span></div>}
+              {pl.owner && <div className="flex items-center gap-2 text-sm"><Ic icon={Users} size={14} color={C.blue}/><span style={{color:C.mid}}>{pl.owner}</span></div>}
+              {pl.phone && <div className="flex items-center gap-2 text-sm"><Ic icon={Phone} size={14} color={C.pri}/><span style={{color:C.mid}}>{pl.phone}</span></div>}
+              <div className="flex items-center gap-2 text-sm"><Ic icon={CalendarDays} size={14} color={C.orange}/><span style={{color:C.mid}}>หว่าน: <b style={{color:C.dark}}>{pl.sowDay} {TH_MO_FULL[pl.sowMonth]} {pl.sowYear+543}</b></span></div>
+            </div>
+          </div>
+        </div>
+      </Card>
+    ))}
+
+    {/* ═══ Add/Edit Plot Form ═══ */}
+    {showForm && (
+      <Card hl>
+        <div className="flex items-center gap-2 mb-3">
+          <Ic icon={PenLine} size={18} color={C.pri}/>
+          <span className="font-bold text-base" style={{color:C.pri}}>{editIdx!==null?"แก้ไขแปลง":"เพิ่มแปลงใหม่"}</span>
+        </div>
+
+        {/* ชื่อแปลง */}
+        <label className="block mb-1 text-sm font-bold" style={{color:C.dark}}>ชื่อแปลง *</label>
+        <input value={form.name} onChange={e=>upd("name",e.target.value)} placeholder="เช่น แปลง 1 บ้านโนน"
+          style={inp} className="mb-3"/>
+
+        {/* ขนาด (ไร่) */}
+        <label className="block mb-1 text-sm font-bold" style={{color:C.dark}}>ขนาด (ไร่)</label>
+        <input value={form.rai} onChange={e=>upd("rai",e.target.value)} placeholder="เช่น 15" type="number"
+          style={inp} className="mb-3"/>
+
+        {/* พิกัด GPS */}
+        <label className="block mb-1 text-sm font-bold" style={{color:C.dark}}>พิกัด GPS</label>
+        <input value={form.gps} onChange={e=>upd("gps",e.target.value)} placeholder="เช่น 14.8820, 102.0155"
+          style={inp} className="mb-3"/>
+
+        {/* พันธุ์ข้าว */}
+        <label className="block mb-1 text-sm font-bold" style={{color:C.dark}}>พันธุ์ข้าว</label>
+        <select value={form.variety} onChange={e=>upd("variety",e.target.value)}
+          style={{...inp, appearance:"auto"}} className="mb-3">
+          {RICE_VARIETIES.map((v,i)=><option key={i} value={v}>{v}</option>)}
+        </select>
+
+        {/* วันหว่าน */}
+        <label className="block mb-1 text-sm font-bold" style={{color:C.dark}}>วันหว่าน</label>
+        <div className="flex gap-2 mb-3">
+          <input type="number" value={form.sowDay} onChange={e=>upd("sowDay",+e.target.value)} min={1} max={31}
+            style={{...inp, width:70, textAlign:"center"}}/>
+          <select value={form.sowMonth} onChange={e=>upd("sowMonth",+e.target.value)}
+            style={{...inp, flex:1, appearance:"auto"}}>
+            {TH_MO_FULL.map((m,i)=><option key={i} value={i}>{m}</option>)}
+          </select>
+          <input type="number" value={form.sowYear+543} onChange={e=>upd("sowYear",+e.target.value-543)} min={2569} max={2580}
+            style={{...inp, width:80, textAlign:"center"}}/>
+        </div>
+
+        {/* ชื่อเจ้าของ */}
+        <label className="block mb-1 text-sm font-bold" style={{color:C.dark}}>ชื่อเจ้าของแปลง</label>
+        <input value={form.owner} onChange={e=>upd("owner",e.target.value)} placeholder="เช่น นายสมชาย ใจดี"
+          style={inp} className="mb-3"/>
+
+        {/* เบอร์โทร */}
+        <label className="block mb-1 text-sm font-bold" style={{color:C.dark}}>เบอร์โทรศัพท์</label>
+        <input value={form.phone} onChange={e=>upd("phone",e.target.value)} placeholder="เช่น 081-234-5678" type="tel"
+          style={inp} className="mb-4"/>
+
+        {/* Buttons */}
+        <div className="flex gap-2">
+          <button onClick={savePlot} className="flex-1 rounded-xl py-2.5 text-base font-bold text-white"
+            style={{background:C.pri, border:"none", cursor:"pointer"}}>
+            {editIdx!==null?"บันทึก":"เพิ่มแปลง"}
+          </button>
+          <button onClick={()=>setShowForm(false)} className="rounded-xl py-2.5 px-5 text-base font-bold"
+            style={{background:C.bg, color:C.mid, border:"none", cursor:"pointer"}}>ยกเลิก</button>
+        </div>
+      </Card>
+    )}
+
+    {/* ปัญหา ณ ปัจจุบัน */}
+    <div className="flex items-center gap-2 mb-3 mt-5">
+      <Ic icon={AlertTriangle} size={22} color={C.red}/>
+      <h2 className="text-lg font-bold" style={{color:C.red}}>ปัญหา ณ ปัจจุบัน</h2>
+    </div>
+
+    {[
+      {icon:Skull, text:"ดินตาย ใช้สารเคมีเยอะมานาน", sub:"ดินไม่มีแร่ธาตุ จุลินทรีย์ตาย ผลผลิตต่ำลงทุกปี", c:C.red},
+      {icon:DollarSign, text:"ปุ๋ยเคมีแพงขึ้นทุกปี", sub:"ต้นทุนสูงขึ้น แต่ผลผลิตไม่เพิ่ม ขาดทุนมากขึ้น", c:C.orange},
+      {icon:Ban, text:"ปุ๋ยเคมีเป็นอันตรายต่อสุขภาพ", sub:"ชาวนาและครอบครัวเสี่ยงสารพิษสะสม", c:C.red},
+      {icon:ThumbsDown, text:"ข้าวคุณภาพด้อยลง ราคาตกต่ำ", sub:"ข้าวเคมีขายไม่ได้ราคา ตลาดไม่ต้องการ", c:C.brown},
+    ].map((p,i)=>(
+      <Card key={i}>
+        <div className="flex items-start gap-3">
+          <div className="w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0" style={{background:`${p.c}12`}}>
+            <Ic icon={p.icon} size={22} color={p.c}/>
+          </div>
+          <div>
+            <div className="font-bold text-base" style={{color:p.c}}>{p.text}</div>
+            <div className="text-sm mt-1" style={{color:C.mid}}>{p.sub}</div>
+          </div>
+        </div>
+      </Card>
+    ))}
+
+    {/* ทำแล้วได้อะไร */}
+    <div className="flex items-center gap-2 mb-3 mt-6">
+      <Ic icon={TrendingUp} size={22} color={C.pri}/>
+      <h2 className="text-lg font-bold" style={{color:C.pri}}>ทำแล้วได้อะไร?</h2>
+    </div>
+
+    <Card hl>
+      <div className="text-center mb-3">
+        <p className="text-sm" style={{color:C.mid}}>รายได้เพิ่มขึ้นอย่างน้อย</p>
+        <p className="text-4xl font-bold" style={{color:C.pri}}>+1,000 - 1,500</p>
+        <p className="text-lg font-bold" style={{color:C.gold}}>บาท/ไร่/ปี</p>
+      </div>
+    </Card>
+
+    {[
+      {icon:PiggyBank, text:"กู้เงินโครงการสีเขียว", sub:"ดอกเบี้ยถูกกว่าปกติ จาก ธ.ก.ส.", tag:"ดอกเบี้ยถูกลง", c:C.blue},
+      {icon:Wheat, text:"ผลผลิตเพิ่มขึ้น 30%", sub:"ดินดีขึ้น มีจุลินทรีย์ ข้าวแข็งแรง โตดี", tag:"+30% ผลผลิต", c:C.pri},
+      {icon:Star, text:"ขายได้ราคาเพิ่มขึ้น 10%", sub:"ข้าวอินทรีย์/ข้าวยั่งยืน ตลาดต้องการ พรีเมียม", tag:"+10% ราคา", c:C.gold},
+      {icon:Leaf, text:"ต้นทุนปุ๋ยประหยัดลง 10%", sub:"ใช้ปุ๋ยอินทรีย์ + BioChar แทนเคมี ถูกกว่า", tag:"-10% ต้นทุน", c:C.teal},
+      {icon:BadgeCheck, text:"Carbon Credit", sub:"ธนาคารผู้สนับสนุนเป็นคนได้รับ Carbon Credit ชาวนาได้รายได้เพิ่มจากโครงการ", tag:"Carbon Credit", c:C.blue},
+    ].map((b,i)=>(
+      <Card key={i}>
+        <div className="flex items-start gap-3">
+          <div className="w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0" style={{background:`${b.c}12`}}>
+            <Ic icon={b.icon} size={22} color={b.c}/>
+          </div>
+          <div className="flex-1">
+            <div className="flex items-start justify-between">
+              <div className="font-bold text-base" style={{color:C.dark}}>{b.text}</div>
+              <span className="text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0 ml-2" style={{background:`${b.c}15`,color:b.c}}>{b.tag}</span>
+            </div>
+            <div className="text-sm mt-1" style={{color:C.mid}}>{b.sub}</div>
+          </div>
+        </div>
+      </Card>
+    ))}
+  </div>
+  );
+};
+
+/* ─── Thai Month Helpers ─── */
+const TH_MO = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const TH_MO_FULL = ["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];
+const fmtBE = (d) => `${d.getDate()} ${TH_MO_FULL[d.getMonth()]} ${d.getFullYear()+543}`;
+const addDays = (d,n) => {const r=new Date(d);r.setDate(r.getDate()+n);return r;};
+
+/* ─── Gantt Track Data (offsets from Day 0 = sowing) ─── */
+const GANTT_TRACKS = [
+  {l:"เตรียมดิน", bars:[
+    {s:-60,e:-30,t:"ปอเทือง",c:C.pri},
+    {s:-30,e:-25,t:"BioChar+OSS",c:C.brown},
+    {s:-30,e:-20,t:"ย่อยฟาง",c:C.orange},
+    {s:-26,e:-15,t:"LLL ปรับดิน",c:"#8D6E63"},
+    {s:-11,e:-1,t:"ไถ+ท่อ AWD",c:"#8D6E63"},
+  ]},
+  {l:"ข้าว", bars:[
+    {s:0,e:1,t:"หว่าน!",c:C.gold},
+    {s:1,e:140,t:"ดูแลข้าว",c:"#C8E6C9"},
+    {s:140,e:155,t:"เกี่ยว!",c:C.red},
+    {s:155,e:210,t:"ปอเทืองหลังเกี่ยว",c:C.pri},
+  ]},
+  {l:"AWD น้ำ", bars:[
+    {s:0,e:10,t:"น้ำแฉะ",c:"#90CAF9"},
+    {s:30,e:60,t:"AWD",c:C.blue},
+    {s:60,e:75,t:"งด AWD!",c:C.red},
+    {s:75,e:130,t:"AWD",c:C.blue},
+    {s:130,e:140,t:"ระบายน้ำ",c:"#90CAF9"},
+  ]},
+  {l:"ปุ๋ย", bars:[
+    {s:8,e:15,t:"ปุ๋ย 1",c:C.brown},
+    {s:18,e:25,t:"ปุ๋ย 2+IPM",c:C.brown},
+    {s:38,e:48,t:"ปุ๋ย 3",c:C.brown},
+    {s:50,e:62,t:"ปุ๋ย 4",c:C.brown},
+    {s:85,e:92,t:"ปุ๋ย 5",c:C.brown},
+  ]},
+  {l:"บันทึก", bars:[
+    {s:0,e:155,t:"Logbook + 3 ภาพ/สัปดาห์",c:C.teal},
+  ]},
+  {l:"ตรวจสอบ", bars:[
+    {s:-55,e:-40,t:"สมัคร",c:C.blue},
+    {s:-30,e:-10,t:"อบรม",c:C.teal},
+    {s:0,e:140,t:"เก็บ MRV",c:C.priL},
+    {s:140,e:185,t:"ตรวจแปลง",c:C.orange},
+    {s:185,e:240,t:"รอผล",c:C.gold},
+  ]},
+];
+
+/* ─── Standard Filter Definitions (7 standards) ─── */
+const STD_FILTERS = [
+  {id:"SOC", name:"SOC", c:"#E65100"},
+  {id:"AWD", name:"AWD", c:C.blue},
+  {id:"HUM", name:"Humate", c:C.brown},
+  {id:"SRP", name:"SRP", c:C.teal},
+  {id:"IFOAM", name:"IFOAM", c:C.pri},
+  {id:"GS", name:"Gold Std", c:"#FF6F00"},
+  {id:"OrgTH", name:"OrgTH", c:C.purple},
+];
+
+/* ─── Plan Tasks per Role (6-phase flow from Matrix v3.2) ─── */
+const PLAN_FARMER = [
+  {t:"ปลูกปอเทือง 5 กก./ไร่ [Drone]", d1:-63, d2:-43, ic:Trees, c:C.pri, stds:["SOC","IFOAM","GS","OrgTH"], detail:"หว่าน ปล่อยโต 45-60 วัน", subs:[]},
+  {t:"วิเคราะห์ดิน (N-P-K, pH, SOC%)", d1:-35, d2:-22, ic:Shovel, c:C.pri, stds:["SOC","SRP","IFOAM","GS","OrgTH"], detail:"เก็บดิน 5 จุด ส่งตรวจ", subs:[]},
+  {t:"ตรวจโลหะหนัก (SRP Req 4)", d1:-35, d2:-22, ic:Shovel, c:C.pri, stds:["SRP"], detail:"As/Cd/Cr/Hg/Pb ตาม Annex A", subs:[]},
+  {t:"สร้าง Buffer Zone 3+ เมตร", d1:-35, d2:-22, ic:Trees, c:C.pri, stds:["IFOAM","OrgTH"], detail:"ปลูกไผ่/กล้วย แยกระบบน้ำ", subs:[]},
+  {t:"ใส่ BioChar + OSS + ปุ๋ยอินทรีย์ [Drone]", d1:-28, d2:-15, ic:Leaf, c:C.pri, stds:["SOC","HUM","IFOAM","GS","OrgTH"], detail:"BioChar 200-500 กก./ไร่ + OSS 2 กก./ไร่", subs:[]},
+  {t:"สับฟางกลบ + น้ำหมัก ห้ามเผา! [Drone]", d1:-28, d2:-15, ic:Flame, c:C.pri, stds:["SOC","HUM","SRP","IFOAM","GS","OrgTH"], detail:"สับ 80%+ คืนฟาง", subs:[]},
+  {t:"ปรับดิน Laser Land Leveling [Drone]", d1:-28, d2:-15, ic:Shovel, c:C.pri, stds:["AWD","SRP","GS"], detail:"ประหยัดน้ำ 30-50%", subs:[]},
+  {t:"ใส่ Sumitri 3 กก./ha [Drone]", d1:-21, d2:-8, ic:Leaf, c:C.pri, stds:["HUM"], detail:"หว่านก่อนไถ แช่น้ำ 3-7 วัน", subs:[]},
+  {t:"ไถดะ-ไถแปร-ทำเทือก (ลดไถ <=2 ครั้ง)", d1:-14, d2:-1, ic:Shovel, c:C.pri, stds:["SOC","HUM","SRP","IFOAM","OrgTH"], detail:"ห้ามลึก >25 ซม.", subs:[]},
+  {t:"ติดตั้งท่อ PVC วัดน้ำ AWD", d1:-14, d2:-1, ic:Droplets, c:C.pri, stds:["AWD","SRP","GS"], detail:"ฝังท่อจุดต่ำสุดแปลง ยาว 30 ซม.", subs:[]},
+  {t:"เตรียมเมล็ดพันธุ์ แช่ หุ้ม (ไม่ GMO)", d1:-14, d2:-1, ic:Wheat, c:C.pri, stds:["HUM","SRP","IFOAM","OrgTH"], detail:"15 กก./ไร่ รองอก 0.5 มม.", subs:[]},
+  {t:"GPS แปลง + ถ่ายรูปก่อนหว่าน", d1:-14, d2:-1, ic:Camera, c:C.pri, stds:["SOC","AWD","SRP","IFOAM","GS","OrgTH"], detail:"พิกัดทุกมุม ภาพสภาพดิน/แปลง", subs:[]},
+  {t:"หว่าน/หยอดข้าว! (Day 0) [Drone]", d1:0, d2:6, ic:Wheat, c:C.pri, stds:["SOC","HUM","SRP","IFOAM","OrgTH"], detail:"หยอดเป็นแถว 15 กก./ไร่", subs:[]},
+  {t:"เปิด Logbook จดทุกวัน (5 หมวด)", d1:0, d2:6, ic:BookOpen, c:C.pri, stds:["SOC","AWD","SRP","IFOAM","GS","OrgTH"], detail:"น้ำ, ปัจจัย, IPM, แรงงาน, ปลอดภัย", subs:[]},
+  {t:"ถ่ายรูปวันหว่าน", d1:0, d2:6, ic:Camera, c:C.pri, stds:["AWD","SRP","GS","OrgTH"], detail:"ภาพแปลง + วิธีหว่าน + ข้าว", subs:[]},
+  {t:"รักษาน้ำ 3-5 ซม. (10 วันแรก)", d1:7, d2:13, ic:Droplets, c:C.pri, stds:["AWD","HUM","SRP","GS"], detail:"น้ำแฉะให้ข้าวงอกสม่ำเสมอ", subs:[]},
+  {t:"ปุ๋ยครั้ง 1: OJG 0.1 กก.+มูลไก่ [Drone]", d1:14, d2:20, ic:Leaf, c:C.pri, stds:["HUM","SRP","IFOAM","OrgTH"], detail:"OJG 1:3000 รดราก", subs:[]},
+  {t:"กำจัดวัชพืช ห้ามเคมี!", d1:14, d2:20, ic:Flame, c:C.pri, stds:["SRP","IFOAM","OrgTH"], detail:"ถอนมือ/ตัดหญ้า IFOAM ห้ามเคมี", subs:[]},
+  {t:"ถ่ายรูป 3 ภาพ/สัปดาห์", d1:14, d2:41, ic:Camera, c:C.pri, stds:["AWD","SRP","GS"], detail:"แปลง + ท่อ AWD + PPE", subs:[]},
+  {t:"ปุ๋ยครั้ง 2: OJG 0.9+DT 250g+มูลไก่ [Drone]", d1:21, d2:27, ic:Leaf, c:C.pri, stds:["HUM","SRP","IFOAM"], detail:"DT แช่น้ำ 24 ชม.", subs:[]},
+  {t:"สำรวจ IPM แมลงศัตรูพืช", d1:21, d2:27, ic:Bug, c:C.pri, stds:["HUM","SRP","IFOAM"], detail:"บันทึก IPM SRP", subs:[]},
+  {t:"เริ่ม AWD เปียกสลับแห้ง! (ลดมีเทน 30-50%)", d1:28, d2:41, ic:Droplets, c:C.pri, stds:["AWD","SRP","GS"], detail:"น้ำลง -15 ซม. = สูบเข้า", subs:[]},
+  {t:"อ่านท่อ PVC ทุกวัน จด Logbook", d1:28, d2:132, ic:Droplets, c:C.pri, stds:["AWD","SRP","GS"], detail:"จดระดับน้ำทุกวัน", subs:[]},
+  {t:"ปุ๋ยครั้ง 3: OJG 2 กก.+มูลไก่ [Drone]", d1:42, d2:55, ic:Leaf, c:C.pri, stds:["HUM","SRP","IFOAM"], detail:"ช่วงสร้างรวง", subs:[]},
+  {t:"ป้องกันโรคไหม้ใบ+เพลี้ย AOP+DT [Drone]", d1:42, d2:55, ic:Bug, c:C.pri, stds:["HUM"], detail:"AOP+DT ฉีดพ่น", subs:[]},
+  {t:"ปุ๋ยครั้ง 4: OJG 2+FM 300g+มูลไก่ [Drone]", d1:56, d2:69, ic:Leaf, c:C.pri, stds:["HUM","SRP"], detail:"FM ฉีดพ่น 1:3000", subs:[]},
+  {t:"งด AWD ช่วงออกดอก! (วัน 60-75)", d1:56, d2:69, ic:Droplets, c:C.pri, stds:["AWD","SRP","GS"], detail:"น้ำ 5-10 ซม. ห้ามขาดน้ำ = เมล็ดลีบ!", subs:[]},
+  {t:"ตรวจ PPE + คลังสารเคมี", d1:56, d2:69, ic:Shield, c:C.pri, stds:["HUM","SRP","IFOAM"], detail:"ไม่มีสารต้องห้าม สวม PPE ทุกครั้ง", subs:[]},
+  {t:"ป้องกันโรคไหม้คอรวง+หนอน [Drone]", d1:56, d2:69, ic:Bug, c:C.pri, stds:["HUM"], detail:"AOP+DT ฉีดพ่นช่วงออกดอก", subs:[]},
+  {t:"กลับ AWD หลังออกดอก (วัน 75+)", d1:70, d2:83, ic:Droplets, c:C.pri, stds:["AWD","SRP","GS"], detail:"น้ำลง -15 ซม. = สูบเข้า ต่อ", subs:[]},
+  {t:"ปุ๋ยครั้ง 5: FM 200g ข้าวตั้งท้อง [Drone]", d1:84, d2:97, ic:Leaf, c:C.pri, stds:["HUM"], detail:"FM 1:3000 ฉีดพ่นตอนบ่าย", subs:[]},
+  {t:"ดำเนินการ AWD ต่อเนื่อง + ถ่ายรูป", d1:98, d2:132, ic:Droplets, c:C.pri, stds:["AWD","SRP","GS"], detail:"ท่อ AWD+Logbook จดน้ำทุกวัน", subs:[]},
+  {t:"ระบายน้ำ 7-15 วันก่อนเกี่ยว", d1:126, d2:146, ic:Droplets, c:C.pri, stds:["AWD","HUM","SRP","GS"], detail:"ดินแห้ง ข้าวสุกสม่ำเสมอ", subs:[]},
+  {t:"เกี่ยวข้าว! ห้ามเผาฟาง!! สับฟาง 80%+", d1:140, d2:160, ic:Wheat, c:C.pri, stds:["SOC","SRP","IFOAM","GS","OrgTH"], detail:"สับฟาง 80%+ คืนลงดิน", subs:[]},
+  {t:"ล้างเครื่องเกี่ยว + ตากข้าว", d1:140, d2:160, ic:Wheat, c:C.pri, stds:["SRP"], detail:"เป้า 14-18% ส่งโรงอบ 12 ชม.", subs:[]},
+  {t:"ชั่งผลผลิต จด กก./ไร่ + Logbook", d1:140, d2:160, ic:Wheat, c:C.pri, stds:["SOC","AWD","SRP","IFOAM","GS","OrgTH"], detail:"บันทึก Logbook ผลผลิตสุดท้าย", subs:[]},
+  {t:"รวบรวมเอกสาร MRV ครบ", d1:140, d2:160, ic:BookOpen, c:C.pri, stds:["SOC","AWD","SRP","IFOAM","GS","OrgTH"], detail:"Logbook+รูป+ใบเสร็จ+GPS", subs:[]},
+  {t:"ปลูกปอเทืองหลังเกี่ยว [Drone]", d1:154, d2:216, ic:Trees, c:C.pri, stds:["SOC","IFOAM","GS","OrgTH"], detail:"หว่าน 5 กก./ไร่ ทันที", subs:[]},
+];
+
+const PLAN_PDD = [
+  {t:"ศึกษา Methodology VM0042 (SOC) + 402.7 (Biochar)", d1:-119, d2:-85, ic:FileText, c:C.blue, stds:["SOC"], detail:"Soil Carbon Quantification", subs:[]},
+  {t:"ศึกษา Methodology LUF_AGR_437 V1.0 (AWD+CH4)", d1:-119, d2:-85, ic:FileText, c:C.blue, stds:["AWD","GS"], detail:"AWD ลดมีเทนจากนาข้าว", subs:[]},
+  {t:"Paris Agreement Alignment + NDC ประเทศไทย", d1:-119, d2:-85, ic:FileText, c:C.blue, stds:["GS"], detail:"สอดคล้องเป้าหมาย NDC ประเทศ", subs:[]},
+  {t:"เปิด GS Registry Account + KYC Assessment", d1:-119, d2:-85, ic:FileText, c:C.blue, stds:["GS"], detail:"GS Impact Registry", subs:[]},
+  {t:"สมัคร GLOBALG.A.P. (ASP) สำหรับ SRP", d1:-119, d2:-85, ic:FileText, c:C.blue, stds:["SRP"], detail:"Assurance Service Provider ของ SRP", subs:[]},
+  {t:"ศึกษา SRP Standard v2.2 (8 Themes/46 Req/12 PIs)", d1:-119, d2:-85, ic:FileText, c:C.blue, stds:["SRP"], detail:"8 หมวด 46 ข้อ", subs:[]},
+  {t:"สมัคร CB ที่ IFOAM รับรอง (ACT/มกท.)", d1:-119, d2:-85, ic:FileText, c:C.blue, stds:["IFOAM"], detail:"ACT/มกท. หรือ Bioagricert", subs:[]},
+  {t:"ศึกษา IFOAM Basic Standards", d1:-119, d2:-85, ic:FileText, c:C.blue, stds:["IFOAM"], detail:"มาตรฐานเกษตรอินทรีย์สากล", subs:[]},
+  {t:"สมัคร กรมวิชาการฯ / ACT / PGS (มกษ.9000)", d1:-119, d2:-85, ic:FileText, c:C.blue, stds:["OrgTH"], detail:"เลือกช่องทางรับรอง", subs:[]},
+  {t:"กำหนดตารางปุ๋ย Humate 5 ครั้ง/ฤดู", d1:-112, d2:-85, ic:FileText, c:C.blue, stds:["HUM"], detail:"OJG/FM/DT/มูลไก่ ตามวัน", subs:[]},
+  {t:"โปรโตคอลโรค/แมลง Humate + Drone 12 จุด", d1:-112, d2:-85, ic:FileText, c:C.blue, stds:["HUM"], detail:"หว่าน+ฉีดพ่น+สำรวจ", subs:[]},
+  {t:"ประชาสัมพันธ์โครงการ / รวบรวมเกษตรกร", d1:-91, d2:-71, ic:FileText, c:C.blue, stds:["SOC","AWD","SRP","IFOAM","GS","OrgTH"], detail:"ทั้ง 7 มาตรฐาน", subs:[]},
+  {t:"ส่งหนังสือเชิญผู้มีส่วนได้ส่วนเสีย (>=30 วัน)", d1:-91, d2:-71, ic:FileText, c:C.blue, stds:["GS"], detail:"GS Stakeholder Consultation", subs:[]},
+  {t:"จัดประชุม Stakeholder Consultation (>=30 วัน)", d1:-84, d2:-64, ic:FileText, c:C.blue, stds:["GS"], detail:"ประชุมชุมชน 30+ วัน", subs:[]},
+  {t:"Safeguarding Principles Assessment 10 หมวด", d1:-77, d2:-64, ic:FileText, c:C.blue, stds:["GS"], detail:"Do-No-Harm + SDG Tool 3+ SDGs", subs:[]},
+  {t:"จัดทำรายงาน Stakeholder Consultation Report", d1:-70, d2:-57, ic:FileText, c:C.blue, stds:["GS"], detail:"ความเห็นชุมชน+Grievance", subs:[]},
+  {t:"Submit Preliminary Review + เอกสาร", d1:-63, d2:-57, ic:FileText, c:C.blue, stds:["GS"], detail:"Form+Report+Cover Letter+ค่าธรรมเนียม", subs:[]},
+  {t:"ตอบ Completeness Check / Clarification", d1:-35, d2:-22, ic:FileText, c:C.blue, stds:["GS"], detail:"ตอบคำถาม GS Secretariat", subs:[]},
+  {t:"ลงพื้นที่นำร่อง / คัดเลือกเกษตรกร", d1:-63, d2:-43, ic:FileText, c:C.blue, stds:["SOC","AWD","SRP","IFOAM","GS","OrgTH"], detail:"ทุกมาตรฐาน", subs:[]},
+  {t:"วัด Baseline SOC% (เก็บดิน 5 จุด/แปลง)", d1:-63, d2:-43, ic:FileText, c:C.blue, stds:["SOC"], detail:"ก่อนเริ่มโครงการ", subs:[]},
+  {t:"Baseline Emission Calculation (CH4)", d1:-56, d2:-43, ic:FileText, c:C.blue, stds:["AWD","GS"], detail:"คำนวณ CH4 ก่อนโครงการ", subs:[]},
+  {t:"ติดตั้ง Reference Fields 3+ แปลง (Closed Chamber)", d1:-56, d2:-43, ic:FileText, c:C.blue, stds:["AWD","GS"], detail:"สำหรับวัด CH4", subs:[]},
+  {t:"กำหนด Stratification แปลง (น้ำ/ดิน/pH)", d1:-56, d2:-43, ic:FileText, c:C.blue, stds:["AWD","GS"], detail:"จัดกลุ่มตามระบบน้ำ/ดิน/pH/SOC", subs:[]},
+  {t:"เตรียม Crop Calendar (SRP Req 1)", d1:-56, d2:-43, ic:FileText, c:C.blue, stds:["SRP"], detail:"แผนปลูกทั้งฤดู", subs:[]},
+  {t:"จัดตั้ง IMS กลุ่มเกษตรกร (SRP)", d1:-91, d2:-57, ic:FileText, c:C.blue, stds:["SRP"], detail:"Internal Management System", subs:[]},
+  {t:"จัดทำ Organic System Plan + ICS กลุ่ม (IFOAM)", d1:-56, d2:-43, ic:FileText, c:C.blue, stds:["IFOAM"], detail:"แผนผังฟาร์ม + Appendix 2/3", subs:[]},
+  {t:"ยืนยัน Conversion Period 12+ เดือน", d1:-56, d2:-43, ic:FileText, c:C.blue, stds:["IFOAM","OrgTH"], detail:"36 เดือนถ้าเคยใช้สารต้องห้าม", subs:[]},
+  {t:"จัดทำแผนผลิตอินทรีย์ มกษ.9000", d1:-56, d2:-43, ic:FileText, c:C.blue, stds:["OrgTH"], detail:"แผนผัง+ปัจจัย+ปฏิทิน", subs:[]},
+  {t:"คำนวณ 5 กิจกรรม SOC", d1:-49, d2:-36, ic:FileText, c:C.blue, stds:["SOC"], detail:"ลดไถ+ปุ๋ย+BioChar+ฟาง+ปอเทือง", subs:[]},
+  {t:"ออกแบบ Monitoring Plan (MRV) SOC + CH4", d1:-49, d2:-36, ic:FileText, c:C.blue, stds:["SOC","AWD","GS"], detail:"วัด SOC% ซ้ำทุก 2-5 ปี", subs:[]},
+  {t:"Additionality Proof (CDM Tool)", d1:-49, d2:-36, ic:FileText, c:C.blue, stds:["SOC","AWD","GS"], detail:"พิสูจน์ว่าต้องมี Carbon Finance", subs:[]},
+  {t:"จัดทำ PDD ฉบับสมบูรณ์ + SDG Impact Tool", d1:-42, d2:-29, ic:FileText, c:C.blue, stds:["GS"], detail:"Baseline+Monitoring+Ex-ante+SDG", subs:[]},
+  {t:"ตรวจ 41 ข้อ SRP + Risk Assessment โลหะหนัก", d1:-42, d2:-29, ic:FileText, c:C.blue, stds:["SRP"], detail:"เป้า 90/100 (max 132)", subs:[]},
+  {t:"ตรวจปัจจัยผลิต Appendix 2 (IFOAM) + Buffer Zone", d1:-42, d2:-29, ic:FileText, c:C.blue, stds:["IFOAM"], detail:"ห้ามเคมีสังเคราะห์", subs:[]},
+  {t:"ปุ๋ย/สาร ตามบัญชี มกษ.9000 ห้ามเคมี 100%", d1:-42, d2:-29, ic:FileText, c:C.blue, stds:["OrgTH"], detail:"ห้ามเคมี ห้าม GMO", subs:[]},
+  {t:"ว่าจ้าง VVB + ทำสัญญา Validation", d1:-35, d2:-29, ic:FileText, c:C.blue, stds:["SOC","AWD","GS"], detail:"VVB สำหรับ Validation", subs:[]},
+  {t:"อบรมเกษตรกร: SRP Practices (AWD, IPM, ดินน้ำ)", d1:-28, d2:-15, ic:FileText, c:C.blue, stds:["SRP"], detail:"อบรม SRP 8 หมวด", subs:[]},
+  {t:"อบรม SRP Authorized Trainer (สอบผ่าน 30 ข้อ)", d1:-28, d2:-15, ic:FileText, c:C.blue, stds:["SRP"], detail:"สอบผ่าน 30 ข้อ", subs:[]},
+  {t:"Self-Assessment / Internal Assessment ตาม SRP PIs", d1:-21, d2:-8, ic:FileText, c:C.blue, stds:["SRP"], detail:"ประเมินตนเอง 12 PIs", subs:[]},
+  {t:"ยื่นสมัครขอรับรอง IFOAM + เริ่ม Conversion Period", d1:-35, d2:-22, ic:FileText, c:C.blue, stds:["IFOAM"], detail:"เริ่มนับช่วงเปลี่ยนผ่าน", subs:[]},
+  {t:"อบรมเกษตรกร: หลักปฏิบัติเกษตรอินทรีย์ IFOAM", d1:-28, d2:-15, ic:FileText, c:C.blue, stds:["IFOAM"], detail:"Basic Standards", subs:[]},
+  {t:"อบรมเกษตรกร: มาตรฐาน มกษ.9000", d1:-28, d2:-15, ic:FileText, c:C.blue, stds:["OrgTH"], detail:"มาตรฐานเกษตรอินทรีย์ไทย", subs:[]},
+  {t:"อบรมเกษตรกรใช้ผลิตภัณฑ์ Humate (ผสม+อัตราส่วน)", d1:-28, d2:-15, ic:FileText, c:C.blue, stds:["HUM"], detail:"สอนวิธีผสม+อัตราส่วน+เวลาฉีด", subs:[]},
+  {t:"เก็บข้อมูล SRP 12 Performance Indicators", d1:28, d2:132, ic:FileText, c:C.blue, stds:["SRP"], detail:"เก็บข้อมูลระหว่างทำนา", subs:[]},
+  {t:"Internal Inspection ตรวจแปลงภายใน (IFOAM)", d1:56, d2:83, ic:FileText, c:C.blue, stds:["IFOAM"], detail:"ตรวจตาม ICS", subs:[]},
+  {t:"Internal Assessment ตาม SRP PIs", d1:56, d2:83, ic:FileText, c:C.blue, stds:["SRP"], detail:"ประเมินภายในก่อน CAB", subs:[]},
+  {t:"ยื่นขอ Third-Party Verification โดย CAB", d1:126, d2:132, ic:FileText, c:C.blue, stds:["SRP"], detail:"ส่ง CAB ตรวจ", subs:[]},
+  {t:"Internal Inspection ตาม มกษ.9000", d1:56, d2:83, ic:FileText, c:C.blue, stds:["OrgTH"], detail:"ตรวจภายในก่อน CB", subs:[]},
+  {t:"ตรวจใบเสร็จผลิตภัณฑ์ Humate ครบ", d1:126, d2:146, ic:FileText, c:C.blue, stds:["HUM"], detail:"ใบเสร็จทุกครั้งที่ซื้อ", subs:[]},
+  {t:"ตรวจปุ๋ย 5 ครั้ง + Drone log ครบ", d1:126, d2:146, ic:FileText, c:C.blue, stds:["HUM"], detail:"บันทึกครบ 5 ครั้ง", subs:[]},
+  {t:"ตรวจไม่มีเคมีสังเคราะห์ในคลัง", d1:126, d2:146, ic:FileText, c:C.blue, stds:["HUM"], detail:"ไม่มีเคมีเลย", subs:[]},
+  {t:"จัดทำ Monitoring Report + Ex-Post Calculation", d1:154, d2:181, ic:FileText, c:C.blue, stds:["SOC","AWD","GS"], detail:"คำนวณหลังเก็บเกี่ยว", subs:[]},
+  {t:"Submit Annual Report", d1:175, d2:188, ic:FileText, c:C.blue, stds:["SOC","AWD","GS"], detail:"ส่งรายงานประจำปี", subs:[]},
+  {t:"ว่าจ้าง VVB สำหรับ Verification", d1:175, d2:181, ic:FileText, c:C.blue, stds:["SOC","AWD","GS"], detail:"VVB สำหรับทวนสอบ", subs:[]},
+];
+
+const PLAN_VVB = [
+  {t:"VVB Validation: ตรวจ PDD + Safeguards + Monitoring Plan", d1:-35, d2:-15, ic:Shield, c:C.red, stds:["GS"], detail:"Validation ก่อนดำเนินการ", subs:[]},
+  {t:"VVB Validation: ตรวจ Methodology VM0042 (SOC)", d1:-35, d2:-15, ic:Shield, c:C.red, stds:["SOC"], detail:"ตรงกับกิจกรรม SOC จริง", subs:[]},
+  {t:"VVB Validation: ตรวจ Baseline Emission + Reference Fields", d1:-35, d2:-15, ic:Shield, c:C.red, stds:["AWD","GS"], detail:"CH4 Baseline + chamber", subs:[]},
+  {t:"VVB Upload Validation Report", d1:-21, d2:-15, ic:Shield, c:C.red, stds:["SOC","AWD","GS"], detail:"อัปโหลด Assurance Platform", subs:[]},
+  {t:"VVB ตรวจ Ex-Post SOC Calculation", d1:182, d2:202, ic:Shield, c:C.red, stds:["SOC"], detail:"คำนวณ tCO2e ตรงกับข้อมูลจริง", subs:[]},
+  {t:"VVB ตรวจ 5 กิจกรรม KPI + Baseline SOC%", d1:182, d2:202, ic:Shield, c:C.red, stds:["SOC"], detail:"ลดไถ<=2, ปุ๋ย>=300, BioChar, ฟาง, ปอเทือง", subs:[]},
+  {t:"VVB ตรวจ CH4 Emission Factor + Ex-Post Reduction", d1:182, d2:202, ic:Shield, c:C.red, stds:["AWD","GS"], detail:"คำนวณจาก chamber data", subs:[]},
+  {t:"VVB ตรวจ Logbook ระดับน้ำ + งด AWD ช่วงดอก", d1:182, d2:202, ic:Shield, c:C.red, stds:["AWD","GS"], detail:"ท่อ PVC น้ำลง -15 ซม.", subs:[]},
+  {t:"VVB ตรวจ Reference Fields + ผลผลิตไม่ลดลง", d1:182, d2:202, ic:Shield, c:C.red, stds:["AWD","GS"], detail:"yield >= baseline", subs:[]},
+  {t:"VVB ตรวจ PDD+Safeguards+SDG Tool (GS)", d1:182, d2:202, ic:Shield, c:C.red, stds:["GS"], detail:"เอกสารโครงการทั้งหมด", subs:[]},
+  {t:"VVB ตรวจ Stakeholder Consultation Report", d1:182, d2:202, ic:Shield, c:C.red, stds:["GS"], detail:"ความเห็นชุมชน+Grievance", subs:[]},
+  {t:"VVB ลงตรวจแปลง+สัมภาษณ์ (GS)", d1:189, d2:209, ic:Shield, c:C.red, stds:["GS"], detail:"GPS, ท่อ AWD, PPE, Logbook", subs:[]},
+  {t:"VVB ตรวจ Monitoring Report + Safeguards Compliance", d1:189, d2:209, ic:Shield, c:C.red, stds:["GS"], detail:"Ex-Post Emission+SDG+Do-No-Harm", subs:[]},
+  {t:"VVB Upload Verification Report", d1:203, d2:216, ic:Shield, c:C.red, stds:["SOC","AWD","GS"], detail:"อัปโหลด Assurance Platform", subs:[]},
+  {t:"VVB ตรวจใบเสร็จ Humate + ปุ๋ย 5 ครั้ง", d1:182, d2:202, ic:Shield, c:C.red, stds:["HUM"], detail:"OJG,FM,DT,AOP,Sumitri,มูลไก่", subs:[]},
+  {t:"VVB ตรวจไม่มีเคมีสังเคราะห์ + Drone log", d1:182, d2:202, ic:Shield, c:C.red, stds:["HUM"], detail:"ใช้ Humate แทนเคมี+บันทึก Drone", subs:[]},
+  {t:"VVB ตรวจ Crop Calendar+บันทึก 8 รายการ", d1:182, d2:202, ic:Shield, c:C.red, stds:["SRP"], detail:"Req 1-2 แผนปลูก+8 หมวด", subs:[]},
+  {t:"VVB ตรวจ AWD+หยุดน้ำ (Req 10.3)", d1:182, d2:202, ic:Shield, c:C.red, stds:["SRP"], detail:"ท่อ PVC+Logbook น้ำ", subs:[]},
+  {t:"VVB ตรวจปุ๋ยตามค่าดิน (Req 15)", d1:182, d2:202, ic:Shield, c:C.red, stds:["SRP"], detail:"ผลวิเคราะห์ดิน+สูตรปุ๋ย", subs:[]},
+  {t:"VVB ตรวจ IPM ไม่มีสาร POPs (Req 18)", d1:182, d2:202, ic:Shield, c:C.red, stds:["SRP"], detail:"6 หมวดสารต้องห้าม", subs:[]},
+  {t:"VVB ตรวจห้ามเผา+PPE+สิทธิแรงงาน (Req 24-41)", d1:182, d2:202, ic:Shield, c:C.red, stds:["SRP"], detail:"ห้ามเผา+PPE+แรงงาน", subs:[]},
+  {t:"คะแนนรวม SRP >= 90/100", d1:196, d2:209, ic:Shield, c:C.red, stds:["SRP"], detail:"41 ข้อ 8 หมวด (max 132)", subs:[]},
+  {t:"VVB ตรวจ Conversion Period + Buffer Zone", d1:182, d2:202, ic:Shield, c:C.red, stds:["IFOAM"], detail:"หลักฐานวันเริ่มต้น+วัดระยะ", subs:[]},
+  {t:"VVB ตรวจปัจจัยผลิต Appendix 2/3", d1:182, d2:202, ic:Shield, c:C.red, stds:["IFOAM"], detail:"ไม่มีเคมี ห้าม Chilean nitrate", subs:[]},
+  {t:"VVB ตรวจไม่ GMO/ไม่นาโน + แยกผลิตภัณฑ์", d1:182, d2:202, ic:Shield, c:C.red, stds:["IFOAM"], detail:"(2.3.1, 2.3.5) แยกเก็บ แยกขนส่ง", subs:[]},
+  {t:"สัมภาษณ์เกษตรกร+สุ่มตรวจ sqrt(n) แปลง", d1:196, d2:209, ic:Shield, c:C.red, stds:["IFOAM"], detail:"ไม่แจ้งล่วงหน้า", subs:[]},
+  {t:"VVB ตรวจแผนผลิตอินทรีย์ มกษ.9000", d1:182, d2:202, ic:Shield, c:C.red, stds:["OrgTH"], detail:"แผนผัง+ปัจจัย+ปฏิทิน", subs:[]},
+  {t:"VVB ตรวจห้ามเคมี 100% + ห้าม GMO/ฉายรังสี", d1:182, d2:202, ic:Shield, c:C.red, stds:["OrgTH"], detail:"ไม่มีเคมีเลย+ไม่ GMO", subs:[]},
+  {t:"VVB ตรวจ Buffer Zone+แยกผลิตภัณฑ์", d1:182, d2:202, ic:Shield, c:C.red, stds:["OrgTH"], detail:"กันปนเปื้อน+ตรวจสอบย้อนกลับ", subs:[]},
+  {t:"Verification Report ส่ง GS", d1:210, d2:216, ic:Shield, c:C.red, stds:["GS"], detail:"VVB ลงนามส่ง GS Secretariat", subs:[]},
+];
+
+const PLAN_GS = [
+  {t:"GS Preliminary Review (4 สัปดาห์)", d1:-63, d2:-29, ic:BadgeCheck, c:C.orange, stds:["GS"], detail:"ตรวจเอกสารเบื้องต้น", subs:[]},
+  {t:"ได้สถานะ 'Listed Project'", d1:-28, d2:-22, ic:BadgeCheck, c:C.orange, stds:["GS"], detail:"โครงการขึ้นทะเบียน GS", subs:[]},
+  {t:"GS Completeness Check + Global Consultation", d1:-21, d2:-8, ic:BadgeCheck, c:C.orange, stds:["GS"], detail:"เปิดรับความเห็น 2 สัปดาห์", subs:[]},
+  {t:"GS Design Review (4 สัปดาห์) + ตอบ CARs/CLs", d1:-14, d2:-1, ic:BadgeCheck, c:C.orange, stds:["GS"], detail:"Quality Check ออกแบบ", subs:[]},
+  {t:"ได้สถานะ 'Certified Design'", d1:-7, d2:-1, ic:BadgeCheck, c:C.orange, stds:["GS"], detail:"ผ่าน Design Certification", subs:[]},
+  {t:"GS Completeness Check + Consultation (2 สัปดาห์)", d1:210, d2:223, ic:BadgeCheck, c:C.orange, stds:["GS"], detail:"หลังทวนสอบเสร็จ", subs:[]},
+  {t:"GS Performance Review (3 สัปดาห์) + ตอบ CARs/CLs", d1:224, d2:244, ic:BadgeCheck, c:C.orange, stds:["GS"], detail:"Quality Check ผลลัพธ์", subs:[]},
+  {t:"ได้สถานะ 'Certified Project' + Issuance", d1:245, d2:265, ic:BadgeCheck, c:C.orange, stds:["GS"], detail:"ออก Credits ได้!", subs:[]},
+  {t:"Carbon Credits Issued! -- GS Impact Registry (30-45 USD/ton)", d1:259, d2:286, ic:BadgeCheck, c:C.orange, stds:["AWD","GS"], detail:"GS Impact Registry พร้อมขาย", subs:[]},
+  {t:"SOC Credits Issued -- VCS/Verra Registry", d1:259, d2:286, ic:BadgeCheck, c:C.orange, stds:["SOC"], detail:"VCS Registry พร้อมขาย", subs:[]},
+];
+
+/* ─── Merged: VVB + CB + CAB = ผู้ตรวจภายนอก (39 tasks) ─── */
+const PLAN_AUDITOR = [
+  /* ── VALIDATE: VVB Validation (ก่อนทำนา) ── */
+  ...PLAN_VVB.filter(t => t.d1 < 0),
+  /* ── IMPLEMENT: CB Audit IFOAM + มกษ.9000, CAB Audit SRP ── */
+  {t:"External Audit โดย CB รอบที่ 1 (IFOAM)", d1:84, d2:111, ic:ShieldCheck, c:C.purple, stds:["IFOAM"], detail:"ตรวจแปลง+เอกสาร", subs:[]},
+  {t:"ได้สถานะ In-Conversion / Organic", d1:112, d2:118, ic:ShieldCheck, c:C.purple, stds:["IFOAM"], detail:"ผ่าน/ไม่ผ่าน จาก CB", subs:[]},
+  {t:"External Audit โดย กรมวิชาการฯ/ACT", d1:84, d2:111, ic:ShieldCheck, c:C.purple, stds:["OrgTH"], detail:"ตรวจมาตรฐาน มกษ.9000", subs:[]},
+  {t:"ได้สถานะ Organic Thailand", d1:112, d2:118, ic:ShieldCheck, c:C.purple, stds:["OrgTH"], detail:"ผ่าน/ไม่ผ่าน จาก กรมวิชาการฯ", subs:[]},
+  {t:"CAB Verification Audit (Field Visit + Desk Review)", d1:133, d2:153, ic:ShieldCheck, c:C.teal, stds:["SRP"], detail:"ตรวจแปลง+เอกสาร SRP", subs:[]},
+  {t:"ได้สถานะ SRP Verified + ลงทะเบียน RiceTrace", d1:154, d2:160, ic:ShieldCheck, c:C.teal, stds:["SRP"], detail:"ผ่าน SRP + RiceTrace", subs:[]},
+  /* ── VERIFY: VVB Verification (หลังเก็บเกี่ยว) ── */
+  ...PLAN_VVB.filter(t => t.d1 >= 0),
+  /* ── CERTIFY: ประกาศผล ── */
+  {t:"ประกาศผล SRP", d1:210, d2:237, ic:ShieldCheck, c:C.teal, stds:["SRP"], detail:"ผ่าน/ไม่ผ่าน จาก CAB", subs:[]},
+  {t:"ประกาศผล IFOAM", d1:231, d2:265, ic:ShieldCheck, c:C.purple, stds:["IFOAM"], detail:"ผ่าน/ไม่ผ่าน จาก ACT/CB", subs:[]},
+  {t:"ประกาศผล Organic Thailand (มกษ.9000)", d1:231, d2:265, ic:ShieldCheck, c:C.purple, stds:["OrgTH"], detail:"ผ่าน/ไม่ผ่าน จาก กรมวิชาการฯ", subs:[]},
+];
+
+const PLAN_ROLES = [
+  {id:"farmer", label:"เกษตรกร", icon:Sprout, c:C.pri, desc:"แผนงานประจำแปลง", data:PLAN_FARMER},
+  {id:"pdd", label:"ผู้พัฒนาโครงการ", icon:FileText, c:C.blue, desc:"แผนงาน 7 มาตรฐาน", data:PLAN_PDD},
+  {id:"auditor", label:"ผู้ตรวจภายนอก", icon:Shield, c:C.red, desc:"VVB / CB / CAB ตรวจทุกมาตรฐาน", data:PLAN_AUDITOR},
+  {id:"gs", label:"Gold Standard", icon:BadgeCheck, c:C.orange, desc:"GS Secretariat อนุมัติ+ออก Credits", data:PLAN_GS},
+];
+
+/* ═══════════════════════════════════════════
+   TAB 2: แผนงาน (4 บทบาท + Filter + Sort)
+   ═══════════════════════════════════════════ */
+const PlanTab = () => {
+  const [done, setDone] = useState({});
+  const [open, setOpen] = useState(null);
+  const [role, setRole] = useState("farmer");
+  const [stdFilter, setStdFilter] = useState({}); // {SOC:true, AWD:true, ...}; empty = show all
+  const [sortTime, setSortTime] = useState(false);
+  const [viewWeekly, setViewWeekly] = useState(true);
+  const [showStdDrop, setShowStdDrop] = useState(false);
+
+  /* ── Multi-plan state ── */
+  const [plans, setPlans] = useState([
+    {id:0, name:"นาปี 2569", sowMonth:3, sowDay:27, sowYear:2026},
+    {id:1, name:"นาปรัง 2569", sowMonth:10, sowDay:15, sowYear:2026},
+  ]);
+  const [activePlan, setActivePlan] = useState(0);
+  const [showAddPlan, setShowAddPlan] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newMonth, setNewMonth] = useState(3);
+  const [newDay, setNewDay] = useState(27);
+  const [newYear, setNewYear] = useState(2026);
+
+  const plan = plans.find(p=>p.id===activePlan)||plans[0];
+  const sowDate = new Date(plan.sowYear, plan.sowMonth, plan.sowDay);
+  const sowLabel = fmtBE(sowDate);
+
+  const addPlan = () => {
+    if(!newName.trim()) return;
+    const nid = Math.max(...plans.map(p=>p.id))+1;
+    setPlans(p=>[...p,{id:nid, name:newName.trim(), sowMonth:newMonth, sowDay:newDay, sowYear:newYear}]);
+    setActivePlan(nid);
+    setShowAddPlan(false);
+    setNewName("");
+  };
+
+  /* ── Gantt Chart (farmer only) ── */
+  const GANTT_DAYS = 300;
+  const GANTT_OFFSET = 60;
+  const DAY_PX = 2.4;
+  const GANTT_W = GANTT_DAYS * DAY_PX;
+
+  const dayToDate = (d) => addDays(sowDate, d);
+
+  const monthMarkers = [];
+  for(let d=-60; d<240; d++){
+    const dt = dayToDate(d);
+    if(dt.getDate()===1){
+      monthMarkers.push({day:d, label:TH_MO[dt.getMonth()]+""+(dt.getFullYear()+543).toString().slice(-2)});
+    }
+  }
+
+  const fmtRange = (d1,d2) => {
+    if(d1===d2){const dt=dayToDate(d1); return `${dt.getDate()} ${TH_MO[dt.getMonth()]} ${(dt.getFullYear()+543).toString().slice(-2)}`;}
+    const a=dayToDate(d1), b=dayToDate(d2);
+    if(a.getMonth()===b.getMonth()) return `${a.getDate()}-${b.getDate()} ${TH_MO[a.getMonth()]} ${(a.getFullYear()+543).toString().slice(-2)}`;
+    return `${a.getDate()} ${TH_MO[a.getMonth()]} - ${b.getDate()} ${TH_MO[b.getMonth()]} ${(b.getFullYear()+543).toString().slice(-2)}`;
+  };
+
+  /* ── Current role data ── */
+  const cur = PLAN_ROLES.find(r=>r.id===role);
+
+  /* ── Filter + Sort ── */
+  const activeFilters = Object.keys(stdFilter).filter(k=>stdFilter[k]);
+  const hasFilter = activeFilters.length>0;
+
+  let tasks = cur.data.map((t,i)=>({...t, _idx:i}));
+  if(hasFilter){
+    tasks = tasks.filter(t => t.stds.length===0 || t.stds.some(s=>activeFilters.includes(s)));
+  }
+  if(sortTime){
+    tasks = [...tasks].sort((a,b)=>a.d1-b.d1 || a.d2-b.d2);
+  }
+
+  /* ── Weekly grouping logic (6-phase certification flow) ── */
+  const PHASES = [
+    {name:"ACCESS (เข้าถึง)", min:-Infinity, max:-92},
+    {name:"SET UP (วางแผน)", min:-91, max:-43},
+    {name:"VALIDATE (ตรวจรับรอง)", min:-42, max:-1},
+    {name:"IMPLEMENT (ดำเนินการ)", min:0, max:174},
+    {name:"VERIFY (ทวนสอบ)", min:175, max:244},
+    {name:"CERTIFY (ออกผลรับรอง)", min:245, max:Infinity},
+  ];
+  const phaseOf = (d) => PHASES.find(p=>d>=p.min && d<=p.max) || PHASES[0];
+  const weekNum = (d) => d<0 ? Math.ceil(d/7) : Math.floor(d/7);
+
+  const weeklyGroups = (() => {
+    if(!viewWeekly) return null;
+    const sorted = [...tasks].sort((a,b)=>a.d1-b.d1 || a.d2-b.d2);
+    const groups = [];
+    let curWeek = null;
+    sorted.forEach(t=>{
+      const w = weekNum(t.d1);
+      if(w !== curWeek){
+        curWeek = w;
+        const dStart = w * 7;
+        const dEnd = dStart + 6;
+        const phase = phaseOf(t.d1);
+        groups.push({week:w, dStart, dEnd, phase:phase.name, tasks:[]});
+      }
+      groups[groups.length-1].tasks.push(t);
+    });
+    return groups;
+  })();
+
+  const totalTasks = tasks.length;
+  const doneTasks = tasks.filter(t=>done[`${role}-${t._idx}`]).length;
+  const pct = totalTasks>0?Math.round((doneTasks/totalTasks)*100):0;
+
+  const toggleStd = (id) => setStdFilter(p=>{
+    const n={...p};
+    if(n[id]) delete n[id]; else n[id]=true;
+    return n;
+  });
+
+  return (
+    <div>
+      {/* ── Header ── */}
+      <div className="flex items-center gap-2 mb-3">
+        <Ic icon={CalendarDays} size={22} color={C.pri}/>
+        <h2 className="text-lg font-bold" style={{color:C.pri}}>แผนงานทำนา</h2>
+      </div>
+
+      {/* ── Role Tabs ── */}
+      <div className="flex rounded-2xl overflow-hidden mb-3" style={{border:`1px solid ${C.bdr}`}}>
+        {PLAN_ROLES.map(r=>{
+          const Icon=r.icon; const active=role===r.id;
+          return (
+            <button key={r.id} onClick={()=>{setRole(r.id);setOpen(null);}}
+              className="flex-1 flex flex-col items-center gap-1 py-3 px-1"
+              style={{background:active?r.c:"#fafafa", color:active?"#fff":C.mid, border:"none", cursor:"pointer"}}>
+              <Icon size={20}/>
+              <span className="text-xs font-bold leading-tight text-center">{r.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ── Plan Selector ── */}
+      <div className="flex gap-2 mb-3 overflow-x-auto pb-1">
+        {plans.map(p=>(
+          <button key={p.id} onClick={()=>setActivePlan(p.id)}
+            className="flex-shrink-0 rounded-full px-3 py-1.5 text-sm font-bold transition-all"
+            style={{
+              background:activePlan===p.id?C.pri:C.white,
+              color:activePlan===p.id?"#fff":C.dark,
+              border:`2px solid ${activePlan===p.id?C.pri:C.bdr}`,
+            }}>{p.name}</button>
+        ))}
+        <button onClick={()=>setShowAddPlan(!showAddPlan)}
+          className="flex-shrink-0 rounded-full px-3 py-1.5 text-sm font-bold"
+          style={{background:C.cream, color:C.gold, border:`2px solid ${C.gold}`}}>+ เพิ่มรอบ</button>
+      </div>
+
+      {showAddPlan && (
+        <Card hl>
+          <p className="font-bold text-sm mb-2" style={{color:C.pri}}>สร้างแผนใหม่</p>
+          <input value={newName} onChange={e=>setNewName(e.target.value)} placeholder="ชื่อรอบ เช่น นาปรัง 2570"
+            className="w-full rounded-lg px-3 py-2 text-sm mb-2" style={{border:`1px solid ${C.bdr}`}}/>
+          <p className="text-xs font-bold mb-1" style={{color:C.mid}}>วันหว่าน:</p>
+          <div className="flex gap-2 mb-3">
+            <input type="number" value={newDay} onChange={e=>setNewDay(+e.target.value)} min={1} max={31}
+              className="w-16 rounded-lg px-2 py-1.5 text-sm text-center" style={{border:`1px solid ${C.bdr}`}}/>
+            <select value={newMonth} onChange={e=>setNewMonth(+e.target.value)}
+              className="flex-1 rounded-lg px-2 py-1.5 text-sm" style={{border:`1px solid ${C.bdr}`}}>
+              {TH_MO_FULL.map((m,i)=><option key={i} value={i}>{m}</option>)}
+            </select>
+            <input type="number" value={newYear+543} onChange={e=>setNewYear(+e.target.value-543)} min={2569} max={2580}
+              className="w-20 rounded-lg px-2 py-1.5 text-sm text-center" style={{border:`1px solid ${C.bdr}`}}/>
+          </div>
+          <div className="flex gap-2">
+            <button onClick={addPlan} className="flex-1 rounded-xl py-2 text-sm font-bold text-white" style={{background:C.pri}}>สร้างแผน</button>
+            <button onClick={()=>setShowAddPlan(false)} className="rounded-xl py-2 px-4 text-sm font-bold" style={{background:C.bg, color:C.mid}}>ยกเลิก</button>
+          </div>
+        </Card>
+      )}
+
+      {/* Sowing date display */}
+      <Card>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Ic icon={Wheat} size={20} color={C.gold}/>
+            <div>
+              <div className="text-xs" style={{color:C.mid}}>วันหว่าน (Day 0)</div>
+              <div className="font-bold text-base" style={{color:C.gold}}>{sowLabel}</div>
+            </div>
+          </div>
+          <div className="text-right">
+            <div className="text-xs" style={{color:C.mid}}>เกี่ยว (ประมาณ)</div>
+            <div className="font-bold text-sm" style={{color:C.red}}>{fmtBE(addDays(sowDate,145))}</div>
+          </div>
+        </div>
+      </Card>
+
+      {/* ── Standard Filter Dropdown + Task Count ── */}
+      <div className="flex items-center gap-2 mb-3 mt-3 flex-wrap">
+        <div style={{position:"relative"}}>
+          <button onClick={()=>setShowStdDrop(!showStdDrop)}
+            className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-bold"
+            style={{background:hasFilter?`${C.pri}12`:C.white, color:hasFilter?C.pri:C.dark, border:`2px solid ${hasFilter?C.pri:C.bdr}`, cursor:"pointer", minWidth:160}}>
+            <Ic icon={Eye} size={16} color={hasFilter?C.pri:C.mid}/>
+            <span>{hasFilter ? activeFilters.length+" มาตรฐาน" : "กรองมาตรฐาน"}</span>
+            <Ic icon={showStdDrop?ChevronUp:ChevronDown} size={14} color={hasFilter?C.pri:C.mid}/>
+          </button>
+          {showStdDrop && (
+            <div className="rounded-2xl shadow-lg overflow-hidden"
+              style={{position:"absolute", top:"calc(100% + 4px)", left:0, zIndex:50, background:C.white, border:`2px solid ${C.bdr}`, minWidth:220}}>
+              <div className="px-3 py-2 flex items-center justify-between" style={{borderBottom:`1px solid ${C.bdr}`, background:"#fafaf6"}}>
+                <span className="text-xs font-bold" style={{color:C.mid}}>เลือกมาตรฐาน</span>
+                {hasFilter && <button onClick={()=>setStdFilter({})} className="text-xs font-bold px-2 py-0.5 rounded-full"
+                  style={{background:"#FFCDD2", color:C.red, border:"none", cursor:"pointer"}}>ล้างทั้งหมด</button>}
+              </div>
+              {STD_FILTERS.map(s=>{
+                const on=stdFilter[s.id];
+                return (
+                  <div key={s.id} onClick={()=>toggleStd(s.id)}
+                    className="flex items-center gap-3 px-3 py-2.5 cursor-pointer"
+                    style={{borderBottom:`1px solid ${C.bdr}30`, background:on?`${s.c}08`:"transparent"}}>
+                    <div className="flex-shrink-0 flex items-center justify-center rounded"
+                      style={{width:22, height:22, border:`2px solid ${on?s.c:C.light}`, background:on?s.c:"transparent"}}>
+                      {on && <Ic icon={CircleCheck} size={14} color="#fff"/>}
+                    </div>
+                    <div className="flex items-center gap-2 flex-1">
+                      <div style={{width:10, height:10, borderRadius:5, background:s.c, flexShrink:0}}/>
+                      <span className="text-sm font-bold" style={{color:on?s.c:C.dark}}>{s.name}</span>
+                    </div>
+                  </div>
+                );
+              })}
+              <div className="px-3 py-2" style={{background:"#fafaf6"}}>
+                <button onClick={()=>setShowStdDrop(false)}
+                  className="w-full rounded-xl py-2 text-sm font-bold text-white"
+                  style={{background:C.pri, border:"none", cursor:"pointer"}}>ตกลง</button>
+              </div>
+            </div>
+          )}
+        </div>
+        <span className="text-xs font-bold" style={{color:C.light}}>{tasks.length} รายการ</span>
+      </div>
+
+      {/* ── GANTT CHART (farmer only) ── */}
+      {role==="farmer" && (
+        <>
+          <div className="flex items-center gap-2 mb-2">
+            <Ic icon={CalendarDays} size={18} color={C.blue}/>
+            <span className="font-bold text-base" style={{color:C.blue}}>Gantt Chart</span>
+            <span className="text-xs" style={{color:C.orange}}>เลื่อนซ้าย-ขวา</span>
+          </div>
+          <div className="rounded-2xl overflow-hidden mb-4" style={{background:C.white, border:`1px solid ${C.bdr}`}}>
+            <div className="overflow-x-auto" style={{WebkitOverflowScrolling:"touch"}}>
+              <div style={{width:GANTT_W+90, minHeight:40}}>
+                <div className="flex" style={{position:"sticky", top:0, zIndex:2}}>
+                  <div style={{width:85, flexShrink:0, background:C.white, borderRight:`1px solid ${C.bdr}`}}/>
+                  <div style={{position:"relative", width:GANTT_W, height:28, background:"#f0f0ec"}}>
+                    <div style={{position:"absolute", left:(0+GANTT_OFFSET)*DAY_PX, top:0, width:2, height:28, background:C.gold, zIndex:3}}/>
+                    {monthMarkers.map((m,i)=>(
+                      <div key={i} style={{position:"absolute", left:(m.day+GANTT_OFFSET)*DAY_PX, top:0, height:28,
+                        borderLeft:`1px solid ${C.bdr}`, paddingLeft:3, display:"flex", alignItems:"center"}}>
+                        <span style={{fontSize:10, fontWeight:"bold", color:C.dark, whiteSpace:"nowrap"}}>{m.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                {GANTT_TRACKS.map((tr,ti)=>(
+                  <div key={ti} className="flex" style={{borderTop:`1px solid ${C.bdr}`}}>
+                    <div className="flex items-center px-2 flex-shrink-0" style={{width:85, background:ti%2===0?"#fafaf6":"#fff"}}>
+                      <span style={{fontSize:11, fontWeight:"bold", color:C.dark, lineHeight:1.2}}>{tr.l}</span>
+                    </div>
+                    <div style={{position:"relative", width:GANTT_W, height:32, background:ti%2===0?"#fafaf6":"#fff"}}>
+                      <div style={{position:"absolute", left:(0+GANTT_OFFSET)*DAY_PX, top:0, width:1, height:32, background:`${C.gold}40`}}/>
+                      {tr.bars.map((b,bi)=>{
+                        const left = (b.s+GANTT_OFFSET)*DAY_PX;
+                        const width = Math.max((b.e-b.s)*DAY_PX, 4);
+                        return (
+                          <div key={bi} title={b.t} style={{position:"absolute", top:4, left, width, height:24,
+                            background:b.c, borderRadius:4, display:"flex", alignItems:"center", paddingLeft:3, overflow:"hidden"}}>
+                            {width>35 && <span style={{fontSize:9, color:"#fff", fontWeight:"bold", whiteSpace:"nowrap"}}>{b.t}</span>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+                <div className="flex items-center gap-3 px-2 py-2" style={{borderTop:`1px solid ${C.bdr}`, background:"#fafaf6"}}>
+                  <div style={{width:2, height:14, background:C.gold, borderRadius:1}}/><span style={{fontSize:10, color:C.gold, fontWeight:"bold"}}>Day 0 หว่าน</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* ── Overall Progress ── */}
+      <Card hl>
+        <div className="flex items-center gap-4">
+          <ProgressRing pct={pct} color={cur.c}/>
+          <div className="flex-1">
+            <p className="font-bold text-base" style={{color:cur.c}}>{cur.desc}</p>
+            <p className="text-2xl font-bold mt-1" style={{color:cur.c}}>{doneTasks}/{totalTasks}</p>
+            <p className="text-sm" style={{color:C.mid}}>
+              {pct===0?"เริ่มต้นกันเลย!":pct<30?"เพิ่งเริ่ม สู้ๆ!":pct<60?"ดีมาก กำลังไปได้!":pct<90?"เกือบครบแล้ว!":"ยอดเยี่ยม! ทำครบแล้ว!"}
+            </p>
+          </div>
+        </div>
+      </Card>
+
+      {/* Warning */}
+      <Card>
+        <div className="flex items-start gap-2 text-sm" style={{color:C.red}}>
+          <Ic icon={Flame} size={18} color={C.red}/>
+          <div><b>สำคัญ!</b> ห้ามเผาฟาง + ห้ามใช้สารเคมีทุกชนิด = ผิดทุกมาตรฐาน ไม่ผ่าน ไม่ได้เงิน</div>
+        </div>
+      </Card>
+
+      {/* ── Task Card renderer ── */}
+      {(() => {
+        const renderTask = (t) => {
+          const k=`${role}-${t._idx}`;
+          const isOpen = open===k;
+          const isDone = done[k];
+          const isDrone = t.detail && t.detail.includes("[Drone");
+          const whenLabel = (t.d1!==undefined && t.d2!==undefined) ? fmtRange(t.d1,t.d2) : "";
+          return (
+          <div key={k}
+            className="rounded-2xl mb-3 overflow-hidden transition-all"
+            style={{background:isDone?`${t.c}08`:C.white, border:`2px solid ${isDone?t.c:C.bdr}`}}>
+            <div className="p-4">
+              <div className="flex items-start gap-3">
+                <div className="flex-shrink-0 mt-0.5 cursor-pointer" onClick={()=>setDone(p=>({...p,[k]:!p[k]}))}>
+                  {isDone
+                    ? <Ic icon={CircleCheck} size={24} color={t.c}/>
+                    : <Ic icon={Circle} size={24} color={C.light}/>}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-start gap-1 flex-wrap">
+                      <span className={`font-bold text-base ${isDone?"line-through opacity-50":""}`} style={{color:C.dark}}>{t.t}</span>
+                      {isDrone && (
+                        <span className="text-xs font-bold px-1.5 py-0.5 rounded"
+                          style={{background:"#E3F2FD", color:C.blue, whiteSpace:"nowrap", lineHeight:1}}>DRONE</span>
+                      )}
+                    </div>
+                    <button onClick={()=>setOpen(isOpen?null:k)} className="flex-shrink-0 ml-2" style={{background:"none",border:"none",padding:2,cursor:"pointer"}}>
+                      <Ic icon={isOpen?ChevronUp:ChevronDown} size={16} color={C.light}/>
+                    </button>
+                  </div>
+                  {whenLabel && (
+                    <div className="flex items-center gap-2 mt-1">
+                      <Ic icon={Clock} size={13} color={C.light}/>
+                      <span className="text-xs font-bold" style={{color:C.blue}}>{whenLabel}</span>
+                    </div>
+                  )}
+                  {t.stds.length>0 && (
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {t.stds.map((sid,si)=>{
+                        const sf=STD_FILTERS.find(s=>s.id===sid);
+                        if(!sf) return null;
+                        return <span key={si} className="inline-block rounded-full px-2 py-0.5 text-xs font-bold"
+                          style={{background:`${sf.c}15`, color:sf.c, border:`1px solid ${sf.c}40`}}>{sf.name}</span>;
+                      })}
+                    </div>
+                  )}
+                  <div className="text-sm mt-1" style={{color:C.mid}}>{t.detail?t.detail.replace(/\s*\[Drone.*?\]/g,""):""}</div>
+                </div>
+              </div>
+              {isOpen && t.subs && t.subs.length>0 && (
+                <div className="mt-3 ml-9 space-y-1.5" style={{borderTop:`1px solid ${C.bdr}`, paddingTop:8}}>
+                  {t.subs.map((s,si)=>(
+                    <div key={si} className="flex items-start gap-2 text-sm" style={{color:C.mid}}>
+                      <Ic icon={ChevronRight} size={14} color={t.c}/><span>{s}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+          );
+        };
+
+        /* ── Weekly grouped view ── */
+        if(viewWeekly && weeklyGroups){
+          let lastPhase = "";
+          return weeklyGroups.map((g,gi)=>{
+            const showPhase = g.phase !== lastPhase;
+            if(showPhase) lastPhase = g.phase;
+            const weekDone = g.tasks.filter(t=>done[`${role}-${t._idx}`]).length;
+            const weekTotal = g.tasks.length;
+            return (
+              <div key={gi}>
+                {showPhase && (
+                  <div className="flex items-center gap-2 mt-4 mb-2">
+                    <div style={{flex:1, height:2, background:C.pri, borderRadius:1}}/>
+                    <span className="text-sm font-bold px-3 py-1 rounded-full" style={{background:C.pri, color:"#fff", whiteSpace:"nowrap"}}>
+                      {g.phase}
+                    </span>
+                    <div style={{flex:1, height:2, background:C.pri, borderRadius:1}}/>
+                  </div>
+                )}
+                <div className="rounded-xl mb-2 px-3 py-2" style={{background:`${C.gold}18`, border:`1px solid ${C.gold}40`}}>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Ic icon={CalendarDays} size={16} color={C.gold}/>
+                      <span className="text-sm font-bold" style={{color:C.gold}}>
+                        {g.week>=0?"สัปดาห์ที่ "+g.week:"สัปดาห์ที่ "+g.week+" (ก่อนหว่าน)"}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs" style={{color:C.mid}}>วัน {g.dStart} ถึง {g.dEnd}</span>
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-full" style={{background:weekDone===weekTotal?`${C.pri}20`:"#f5f5f5", color:weekDone===weekTotal?C.pri:C.mid}}>
+                        {weekDone}/{weekTotal}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                {g.tasks.map(renderTask)}
+              </div>
+            );
+          });
+        }
+
+        /* ── Flat list (default) ── */
+        return tasks.map(renderTask);
+      })()}
+
+      {/* ── Humate USA Products (farmer only) ── */}
+      {role==="farmer" && (
+        <Card>
+          <div className="flex items-center gap-2 mb-2">
+            <Ic icon={Package} size={18} color={C.brown}/>
+            <span className="font-bold text-base" style={{color:C.brown}}>ผลิตภัณฑ์ Humate USA ที่ใช้</span>
+          </div>
+          <div className="space-y-2 text-sm" style={{color:C.mid}}>
+            {[
+              {n:"OSS",u:"2 กก./ไร่ รองพื้น",e:"ปรับปรุงดิน ลดกรด"},
+              {n:"OJG",u:"ผสม 1:3000 รดราก",e:"ส่งเสริมเจริญเติบโต"},
+              {n:"FM",u:"ฉีดพ่น 1:3000",e:"เพิ่มขนาดเมล็ด น้ำหนัก"},
+              {n:"DT",u:"250 กรม แช่น้ำ 24 ชม.",e:"เพิ่มภูมิต้านทาน"},
+              {n:"AOP",u:"1:200 ป้องกัน",e:"ป้องกันโรค+แมลง 4-in-1"},
+              {n:"OGG",u:"100 กรม/น้ำ 50-100 ลิตร",e:"กำจัดหนอนม้วนใบ"},
+              {n:"Sumitri",u:"3 กก./เฮกตาร์",e:"กำจัดข้าวป่า+วัชพืช"},
+            ].map((p,i)=>(
+              <div key={i} className="flex items-start gap-2">
+                <Ic icon={Leaf} size={14} color={C.brown}/>
+                <div><b style={{color:C.brown}}>{p.n}</b> — {p.u} | {p.e}</div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {/* ── Fertilization Schedule (farmer only) ── */}
+      {role==="farmer" && (
+        <Card>
+          <div className="flex items-center gap-2 mb-2">
+            <Ic icon={CalendarDays} size={18} color={C.pri}/>
+            <span className="font-bold text-base" style={{color:C.pri}}>ตารางใส่ปุ๋ยตามอายุข้าว</span>
+          </div>
+          <div className="overflow-x-auto -mx-2">
+            <table style={{width:"100%", fontSize:12, borderCollapse:"collapse"}}>
+              <thead>
+                <tr style={{background:C.pri, color:"#fff"}}>
+                  <th style={{padding:"6px 4px", textAlign:"left"}}>ผลิตภัณฑ์</th>
+                  <th style={{padding:"6px 4px"}}>วันที่ 8-12</th>
+                  <th style={{padding:"6px 4px"}}>วันที่ 18-22</th>
+                  <th style={{padding:"6px 4px"}}>วันที่ 38-45</th>
+                  <th style={{padding:"6px 4px"}}>วันที่ 50-60</th>
+                  <th style={{padding:"6px 4px"}}>วันที่ 85-90</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  {n:"OJG (กก.)",v:["0.1","0.9","2","2",""]},
+                  {n:"FM (กรม)",v:["","","","300","200"]},
+                  {n:"DT (กรม)",v:["","250","","",""]},
+                  {n:"มูลไก่ (กก.)",v:["","200","200","200",""]},
+                ].map((r,i)=>(
+                  <tr key={i} style={{background:i%2===0?"#f9f9f5":"#fff"}}>
+                    <td style={{padding:"5px 4px", fontWeight:"bold", color:C.brown}}>{r.n}</td>
+                    {r.v.map((v,vi)=>(
+                      <td key={vi} style={{padding:"5px 4px", textAlign:"center", color:v?C.dark:C.light}}>{v||"-"}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+};
+
+/* ═══════════════════════════════════════════
+   TAB 3: ตรวจสอบ (การตรวจ + คะแนน)
+   ═══════════════════════════════════════════ */
+/* ─── Role Checklist Data ─── */
+const ROLE_FARMER = [
+  {h:"ก่อนหว่าน", c:C.pri, items:[
+    {t:"วิเคราะห์ดิน (N-P-K, pH, SOC%)", d:"เก็บดิน 5 จุด ส่งตรวจ", s:"SOC, SRP, IFOAM, GS"},
+    {t:"ปลูกปอเทือง 5 กก./ไร่", d:"ปล่อยโต 45-60 วัน ไถกลบ [Drone]", s:"SOC, IFOAM, GS"},
+    {t:"ใส่ BioChar 200-500 กก./ไร่", d:"หว่านไถคลุก/ผสม compost [Drone]", s:"SOC"},
+    {t:"ใส่ปุ๋ยอินทรีย์ + OSS 2 กก./ไร่", d:"มูลไก่ 300-500 กก. + OSS รองพื้น [Drone]", s:"SOC, Humate, SRP, IFOAM"},
+    {t:"สับฟางกลบ + น้ำหมัก (ห้ามเผา!)", d:"สับ 80%+ คืนฟาง 1.5-2.0 ton/ไร่", s:"SOC, SRP, IFOAM, GS"},
+    {t:"ใส่ Sumitri 3 กก./ha", d:"หว่านก่อนไถ แช่น้ำ 3-7 วัน [Drone]", s:"Humate"},
+    {t:"ไถดะ-ไถแปร-ทำเทือก", d:"ลดไถ 2 ครั้ง ห้ามลึก >25 ซม.", s:"SOC, Humate"},
+    {t:"ปรับหน้าดิน Laser Leveling", d:"ประหยัดน้ำ 30-50% [Drone สำรวจ]", s:"AWD, SRP, GS"},
+    {t:"ติดตั้งท่อ PVC วัดน้ำ AWD", d:"ฝังจุดต่ำสุดแปลง ยาว 30 ซม.", s:"AWD, SRP, GS"},
+    {t:"เตรียมเมล็ดพันธุ์ แช่ หุ้ม", d:"15 กก./ไร่ รองอก 0.5 มม. ไม่ GMO", s:"SRP, IFOAM, Humate"},
+    {t:"GPS แปลง + ถ่ายรูปก่อนหว่าน", d:"พิกัดทุกมุม ภาพสภาพดิน/แปลง", s:"ทุกมาตรฐาน"},
+  ]},
+  {h:"หว่าน", c:C.gold, items:[
+    {t:"หว่าน/หยอดข้าว 15 กก./ไร่", d:"หยอดเป็นแถว (Direct Seeding) [Drone]", s:"SOC, Humate, SRP, IFOAM"},
+    {t:"รักษาน้ำ 3-5 ซม. (10 วันแรก)", d:"น้ำแฉะ ข้าวงอกสม่ำเสมอ", s:"AWD, Humate, SRP"},
+    {t:"เปิด Logbook จดทุกวัน", d:"5 หมวด: น้ำ, ปัจจัย, IPM, แรงงาน, ปลอดภัย", s:"ทุกมาตรฐาน"},
+    {t:"ถ่ายรูปวันหว่าน", d:"ภาพแปลง + วิธีหว่าน + ข้าว", s:"AWD, SRP, GS"},
+  ]},
+  {h:"ดูแล: ปุ๋ย Humate 5 ครั้ง", c:C.brown, items:[
+    {t:"ครั้ง 1 (วัน 8-12): OJG 0.1 กก.", d:"+ มูลไก่ 200 กก./ha [Drone ฉีดพ่น]", s:"Humate"},
+    {t:"ครั้ง 2 (วัน 18-22): OJG 0.9 + DT 250g", d:"DT แช่น้ำ 24 ชม. + มูลไก่ 200 กก./ha [Drone]", s:"Humate"},
+    {t:"ครั้ง 3 (วัน 38-45): OJG 2 กก.", d:"+ มูลไก่ 200 กก./ha [Drone]", s:"Humate"},
+    {t:"ครั้ง 4 (วัน 50-60): OJG 2 + FM 300g", d:"+ มูลไก่ 200 กก./ha [Drone]", s:"Humate"},
+    {t:"ครั้ง 5 (วัน 85-90): FM 200g", d:"ฉีดพ่น 1:3000 ตอนบ่าย [Drone]", s:"Humate"},
+  ]},
+  {h:"ดูแล: น้ำ AWD", c:C.blue, items:[
+    {t:"เริ่ม AWD วัน 30 เป็นต้นไป", d:"น้ำลง -15 ซม. ในท่อ = สูบเข้า ลดมีเทน 30-50%", s:"AWD, SRP, GS"},
+    {t:"อ่านท่อ PVC ทุกวัน จด Logbook", d:"จดระดับน้ำทุกวัน", s:"AWD, SRP, GS"},
+    {t:"งด AWD ช่วงออกดอก! (วัน 60-75)", d:"รักษาน้ำ 5-10 ซม. ห้ามขาดน้ำ = เมล็ดลีบ", s:"AWD, SRP, GS"},
+  ]},
+  {h:"ดูแล: โรค/แมลง Humate", c:C.red, items:[
+    {t:"รากเน่า / ดินกรด / ใบเหลือง", d:"ใช้ DT (Defend & Thrive) รักษา", s:"Humate"},
+    {t:"โรคไหม้ใบ (หลังวัน 40)", d:"ฉีดพ่น AOP + DT [Drone]", s:"Humate"},
+    {t:"โรคไหม้คอรวง (ช่วงออกดอก)", d:"ฉีดพ่น AOP + DT [Drone]", s:"Humate"},
+    {t:"เพลี้ยไฟ (วัน 4-20) + เพลี้ยกระโดด", d:"AOP 1:100 รักษา / 1:200 ป้องกัน [Drone]", s:"Humate"},
+    {t:"หนอนกอ + หนอนม้วนใบ", d:"AOP + OGG 100g/50-100L [Drone]", s:"Humate"},
+    {t:"สวม PPE ทุกครั้งที่ฉีดพ่น", d:"หมวก+ผ้าปิดจมูก+ถุงมือ+รองเท้า ถ่ายรูป", s:"Humate, SRP, IFOAM"},
+  ]},
+  {h:"ดูแล: บันทึก", c:C.purple, items:[
+    {t:"ถ่ายรูป 3 ภาพ/สัปดาห์", d:"แปลง + ท่อ AWD + PPE [Drone ถ่าย NDVI]", s:"AWD, SRP, GS"},
+    {t:"เก็บใบเสร็จปุ๋ย/ผลิตภัณฑ์ทุกครั้ง", d:"ให้ Auditor ตรวจ", s:"ทุกมาตรฐาน"},
+    {t:"ไม่ใช้แรงงานเด็ก < 15 ปี", d:"บันทึกรายชื่อแรงงาน + อายุ", s:"SRP, IFOAM"},
+    {t:"แยกผลิตภัณฑ์อินทรีย์", d:"แยกเก็บ แยกขนส่ง ตรวจสอบย้อนกลับ", s:"IFOAM, OrgTH"},
+  ]},
+  {h:"เกี่ยว + หลังเกี่ยว", c:C.orange, items:[
+    {t:"ระบายน้ำ 7-15 วันก่อนเกี่ยว", d:"ดินแห้ง ข้าวสุกสม่ำเสมอ", s:"AWD, Humate, SRP, GS"},
+    {t:"เกี่ยวเมื่อข้าวสุก 80-85%", d:"ชั่งผลผลิต จด กก./ไร่", s:"SOC, SRP, IFOAM, GS"},
+    {t:"ล้างเครื่องเกี่ยว + ตากข้าว <24 ชม.", d:"เป้า 14-18% ส่งโรงอบ 12 ชม.", s:"SRP"},
+    {t:"ห้ามเผาฟาง!! สับกลบ 80%+", d:"สับฟาง + ปอเทืองหลังเกี่ยว [Drone หว่าน]", s:"SOC, SRP, IFOAM, GS"},
+    {t:"รวบรวมเอกสาร MRV ครบ", d:"Logbook + รูป + ใบเสร็จ + GPS", s:"ทุกมาตรฐาน"},
+  ]},
+];
+
+const ROLE_PDD = [
+  {h:"SOC (Verra VCS) - คาร์บอนดิน", c:"#E65100", items:[
+    {t:"เลือก Methodology VM0042 / 402.7", d:"Soil Carbon Quantification + Biochar", s:"Verra"},
+    {t:"วัด Baseline SOC%", d:"เก็บดิน 5 จุด/แปลง ก่อนเริ่มโครงการ", s:"Verra"},
+    {t:"คำนวณ 5 กิจกรรม = 2.5-3.2 tCO2e/ไร่", d:"ลดไถ+ปุ๋ย+BioChar+ฟาง+ปอเทือง", s:"Verra"},
+    {t:"กำหนด Monitoring Plan SOC", d:"วัด SOC% ซ้ำทุก 2-5 ปี + บันทึกกิจกรรม", s:"Verra"},
+    {t:"Additionality Proof", d:"พิสูจน์ว่าต้องมี Carbon Finance", s:"Verra"},
+  ]},
+  {h:"AWD (Gold Standard) - ลดมีเทน", c:C.blue, items:[
+    {t:"เลือก Methodology LUF_AGR_437 V1.0", d:"AWD ลดมีเทนจากนาข้าว", s:"Gold Standard"},
+    {t:"กำหนด Stratification แปลง", d:"จัดกลุ่มตาม: ระบบน้ำ, ดิน, pH, SOC, ภูมิอากาศ", s:"Gold Standard"},
+    {t:"ติดตั้ง Reference Fields 3+ แปลง/stratum", d:"สำหรับ CH4 baseline (closed chamber)", s:"Gold Standard"},
+    {t:"Baseline Emission Calculation", d:"คำนวณ CH4 ก่อนโครงการ ตาม Table 2", s:"Gold Standard"},
+    {t:"Monitoring Plan: วัด CH4 + ระดับน้ำ", d:"ท่อ AWD ทุกวัน + CH4 chamber (ถ้า >micro)", s:"Gold Standard"},
+  ]},
+  {h:"Humate USA - โปรโตคอลผลิตภัณฑ์", c:C.brown, items:[
+    {t:"กำหนดตารางปุ๋ย 5 ครั้ง/ฤดู", d:"OJG/FM/DT/มูลไก่ ตามวันที่กำหนด", s:"Humate"},
+    {t:"โปรโตคอลโรค/แมลง", d:"AOP/OGG/DT สำหรับแต่ละโรค", s:"Humate"},
+    {t:"กำหนดจุดใช้ Drone", d:"หว่าน+ฉีดพ่น+สำรวจ 12 จุด/ฤดู", s:"Humate"},
+    {t:"อบรมเกษตรกร ใช้ผลิตภัณฑ์", d:"สอนวิธีผสม+อัตราส่วน+เวลาฉีด", s:"Humate"},
+  ]},
+  {h:"SRP (V2.2) - ข้าวยั่งยืน", c:C.teal, items:[
+    {t:"สมัครผ่าน GLOBALG.A.P. (ASP)", d:"Assurance Service Provider ของ SRP", s:"SRP"},
+    {t:"จัดตั้ง IMS กลุ่มเกษตรกร", d:"Internal Management System สำหรับ group cert", s:"SRP"},
+    {t:"เตรียม Crop Calendar (Req 1)", d:"แผนปลูกข้าวทั้งฤดู ระบุวันทำแต่ละกิจกรรม", s:"SRP"},
+    {t:"ระบบบันทึก 8 รายการ (Req 2)", d:"แปลง, พันธุ์, ต้นทุน, น้ำ, ปุ๋ย, สาร, ผลผลิต, ราคา", s:"SRP"},
+    {t:"ตรวจ 41 ข้อกำหนด 8 หมวด", d:"เป้าคะแนน 90/100 (max 132)", s:"SRP"},
+    {t:"Risk Assessment โลหะหนัก (Req 4)", d:"As/Cd/Cr/Hg/Pb ตาม Annex A", s:"SRP"},
+    {t:"จัดทำเอกสารสิทธิแรงงาน (Req 35-41)", d:"ห้ามเด็ก<15, บังคับ, ค่าแรง>=ขั้นต่ำ", s:"SRP"},
+  ]},
+  {h:"IFOAM - อินทรีย์สากล", c:C.pri, items:[
+    {t:"สมัคร CB ที่ IFOAM รับรอง", d:"ACT/มกท. (ไทย) หรือ Bioagricert (อิตาลี)", s:"IFOAM"},
+    {t:"ยืนยัน Conversion Period 12+ เดือน", d:"ข้าว 12 เดือน / 36 เดือนถ้าเคยใช้สารต้องห้าม", s:"IFOAM"},
+    {t:"จัดทำ Organic System Plan", d:"แผนผังฟาร์ม + รายการปัจจัย Appendix 2/3", s:"IFOAM"},
+    {t:"ตรวจปัจจัยผลิต ตาม Appendix 2", d:"ปุ๋ยต้องอยู่ในบัญชี ห้ามเคมีสังเคราะห์", s:"IFOAM"},
+    {t:"จัดทำ Buffer Zone 3+ เมตร", d:"แยกระบบน้ำ (IFOAM 4.6.2)", s:"IFOAM"},
+    {t:"เตรียมระบบ Internal Control (ICS)", d:"สำหรับ group cert ถ้ามีเกษตรกรหลายราย", s:"IFOAM"},
+  ]},
+  {h:"Gold Standard (GS4GG) - Carbon Credit", c:"#FF6F00", items:[
+    {t:"ตรวจ Paris Agreement Alignment", d:"สอดคล้องเป้าหมาย NDC ประเทศ", s:"Gold Standard"},
+    {t:"ประเมิน Safeguarding Principles 10 หมวด", d:"Do-No-Harm + SDG Impact Tool 3+ SDGs", s:"Gold Standard"},
+    {t:"พิสูจน์ Additionality (CDM Tool 01/19/21)", d:"โครงการจะไม่เกิดขึ้นเอง ต้องมี Carbon Finance", s:"Gold Standard"},
+    {t:"จัด Stakeholder Consultation", d:"เชิญ 30 วัน + ประชุม 30+ วัน + Consultation Report", s:"Gold Standard"},
+    {t:"เตรียม PDD ฉบับเต็ม", d:"Baseline + Monitoring + Ex-ante + SDG Tool", s:"Gold Standard"},
+    {t:"ส่ง Preliminary Review", d:"Form + Report + Cover Letter + ค่าธรรมเนียม = Listed Project", s:"Gold Standard"},
+    {t:"เปิด Registry Account + KYC", d:"สมัคร GS Impact Registry", s:"Gold Standard"},
+    {t:"จ้าง VVB + Validation", d:"ตรวจ PDD + Safeguards + Monitoring Plan", s:"Gold Standard"},
+    {t:"ผ่าน Design Certification Review", d:"GS Quality Check + Global Consultation 4 สัปดาห์", s:"Gold Standard"},
+  ]},
+  {h:"Organic Thailand (มกษ.9000)", c:C.purple, items:[
+    {t:"สมัครกับ กรมวิชาการเกษตร / ACT / PGS", d:"เลือกช่องทางรับรอง", s:"มกษ.9000"},
+    {t:"จัดทำแผนการผลิตอินทรีย์", d:"แผนผัง + รายการปัจจัย + ปฏิทินเพาะปลูก", s:"มกษ.9000"},
+    {t:"ยืนยัน Conversion Period 12+ เดือน", d:"ตาม มกษ.9000 เล่ม 1", s:"มกษ.9000"},
+    {t:"ปุ๋ย/สาร ตามบัญชี มกษ.9000", d:"ห้ามเคมีสังเคราะห์ 100% ห้าม GMO", s:"มกษ.9000"},
+  ]},
+];
+
+const ROLE_VVB = [
+  {h:"SOC: ตรวจคาร์บอนดิน (Verra VVB)", c:"#E65100", items:[
+    {t:"Methodology VM0042 / 402.7 ถูกต้อง", d:"ตรงกับกิจกรรม SOC จริง", s:"Verra"},
+    {t:"Baseline SOC% มีหลักฐาน", d:"ผลตรวจดินก่อนเริ่ม ครบทุกแปลง", s:"Verra"},
+    {t:"5 กิจกรรม KPI ผ่าน", d:"ลดไถ<=2, ปุ๋ย>=300กก., BioChar 200-500, ฟาง>=80%, ปอเทือง>=1รอบ", s:"Verra"},
+    {t:"Ex-Post SOC Calculation ถูกต้อง", d:"คำนวณ tCO2e ตรงกับข้อมูลจริง", s:"Verra"},
+  ]},
+  {h:"AWD: ตรวจลดมีเทน (GS VVB)", c:C.blue, items:[
+    {t:"Reference Fields 3+ แปลง ครบ", d:"Closed chamber ตาม Monitoring Plan", s:"Gold Standard"},
+    {t:"Logbook ระดับน้ำครบทุกวัน", d:"อ่านท่อ PVC น้ำลง -15 ซม. = สูบ", s:"Gold Standard"},
+    {t:"งด AWD ช่วงออกดอก", d:"รักษาน้ำ 5-10 ซม. วัน 60-75", s:"Gold Standard"},
+    {t:"ผลผลิตไม่ลดลง (yield >= baseline)", d:"ชั่งข้าวเปลือก กก./ไร่ เทียบ baseline", s:"Gold Standard"},
+    {t:"CH4 Emission Factor ถูกต้อง", d:"คำนวณจาก chamber data สมเหตุสมผล", s:"Gold Standard"},
+    {t:"Ex-Post Emission Reduction ถูกต้อง", d:"ตัวเลขลด GHG ตรงกับ monitoring data", s:"Gold Standard"},
+  ]},
+  {h:"Humate USA: ตรวจการใช้ผลิตภัณฑ์", c:C.brown, items:[
+    {t:"ใบเสร็จซื้อผลิตภัณฑ์ครบ", d:"OJG, FM, DT, AOP, OGG, Sumitri, มูลไก่", s:"Humate"},
+    {t:"ปุ๋ย 5 ครั้งตามตาราง", d:"วัน 8-12, 18-22, 38-45, 50-60, 85-90", s:"Humate"},
+    {t:"ไม่มีเคมีสังเคราะห์ในคลัง", d:"ใช้ผลิตภัณฑ์ Humate แทนเคมี", s:"Humate"},
+    {t:"Drone log (ถ้าใช้)", d:"บันทึกวัน/เวลา/พื้นที่/ผลิตภัณฑ์ที่ฉีดพ่น", s:"Humate"},
+  ]},
+  {h:"SRP: ตรวจ 41 ข้อ (CAB Auditor)", c:C.teal, items:[
+    {t:"Crop Calendar + บันทึก 8 รายการ (Req 1-2)", d:"แผนปลูก + ข้อมูลครบ 8 หมวด", s:"SRP"},
+    {t:"เมล็ดพันธุ์รับรอง <=3 รอบ (Req 9)", d:"ใบรับรอง QC มีหลักฐาน", s:"SRP"},
+    {t:"AWD + หยุดน้ำ 10-15 วัน (Req 10.3)", d:"ท่อ PVC + Logbook น้ำ", s:"SRP"},
+    {t:"ปุ๋ยตามค่าดิน (Req 15)", d:"ผลวิเคราะห์ดิน + สูตรปุ๋ยที่ปรับ", s:"SRP"},
+    {t:"IPM ไม่มีสาร POPs/WHO 1A-1B (Req 18)", d:"ตรวจคลัง 6 หมวดสารต้องห้าม", s:"SRP"},
+    {t:"ห้ามเผาตอซัง+ฟาง (Req 24-25)", d:"ไม่มีร่องรอยการเผา", s:"SRP"},
+    {t:"PPE + อบรมความปลอดภัย (Req 26-34)", d:"อบรมปีละ 1 ครั้ง + PPE พร้อม", s:"SRP"},
+    {t:"สิทธิแรงงาน (Req 35-41)", d:"ไม่มีเด็ก<15, ไม่บังคับ, ค่าแรง>=ขั้นต่ำ", s:"SRP"},
+    {t:"โลหะหนัก As/Cd/Cr/Hg/Pb (Req 4)", d:"ผลตรวจข้าวสาร ปลอดโลหะหนัก", s:"SRP"},
+    {t:"ไม่บุกรุกพื้นที่อนุรักษ์หลัง 2009 (Req 6)", d:"แผนที่ + GPS ยืนยัน", s:"SRP"},
+    {t:"คะแนนรวม >= 90/100", d:"ผ่าน 41 ข้อ 8 หมวด (max 132 คะแนน)", s:"SRP"},
+  ]},
+  {h:"IFOAM: ตรวจอินทรีย์ (ACT/CB Auditor)", c:C.pri, items:[
+    {t:"Conversion Period ครบ 12+ เดือน", d:"หลักฐานวันเริ่มต้น ไม่ใช้สารต้องห้าม", s:"IFOAM"},
+    {t:"Buffer Zone 3+ เมตร สมบูรณ์", d:"วัดระยะ มีรั้ว/พืชกั้น แยกน้ำ", s:"IFOAM"},
+    {t:"ปัจจัยผลิต ตาม Appendix 2/3 เท่านั้น", d:"ไม่มีเคมีสังเคราะห์ ห้าม Chilean nitrate", s:"IFOAM"},
+    {t:"ไม่ GMO / ไม่นาโน (2.3.1, 2.3.5)", d:"เมล็ดพันธุ์ + ปัจจัย ไม่ GMO", s:"IFOAM"},
+    {t:"แยกผลิตภัณฑ์อินทรีย์ 100%", d:"แยกเก็บ แยกขนส่ง ตรวจสอบย้อนกลับ", s:"IFOAM"},
+    {t:"สิทธิแรงงาน Sec 9 (17 ข้อ)", d:"ไม่บังคับ(9.3), ไม่เด็ก<13(9.9), ค่าแรง(9.10), สัญญา(9.11)", s:"IFOAM"},
+    {t:"บันทึกฟาร์มครบถ้วน", d:"ปัจจัย + ผลผลิต + ใบเสร็จ + แผนผัง", s:"IFOAM"},
+    {t:"สัมภาษณ์เกษตรกร + สุ่มตรวจ", d:"ตรวจ sqrt(n) แปลง + ไม่แจ้งล่วงหน้า", s:"IFOAM"},
+  ]},
+  {h:"GS: Verification + Performance Review", c:"#FF6F00", items:[
+    {t:"PDD + Safeguards + SDG Tool ครบ", d:"ตรวจเอกสารโครงการทั้งหมด", s:"Gold Standard"},
+    {t:"Stakeholder Consultation Report", d:"ความเห็นชุมชน + การตอบสนอง + Grievance", s:"Gold Standard"},
+    {t:"Monitoring Report ครบถ้วน", d:"Ex-Post Emission Calc + SDG Impact update", s:"Gold Standard"},
+    {t:"Safeguards Compliance", d:"Do-No-Harm 10 หมวด ผ่านทุกข้อ", s:"Gold Standard"},
+    {t:"ลงตรวจแปลง + สัมภาษณ์", d:"GPS ตรง, ท่อ AWD, ห้ามเผา, PPE, Logbook", s:"Gold Standard"},
+    {t:"Verification Report ส่ง GS", d:"VVB ลงนาม ส่ง GS Secretariat", s:"Gold Standard"},
+    {t:"GS Performance Review ผ่าน", d:"Quality Check + Global Consultation 2 สัปดาห์", s:"Gold Standard"},
+    {t:"Carbon Credits Issued!", d:"เข้า GS Impact Registry พร้อมขาย 30-45 USD", s:"Gold Standard"},
+  ]},
+  {h:"Organic TH: ตรวจ มกษ.9000 (กรมวิชาการฯ)", c:C.purple, items:[
+    {t:"แผนการผลิตอินทรีย์ครบ", d:"แผนผัง + ปัจจัย + ปฏิทิน", s:"มกษ.9000"},
+    {t:"ห้ามเคมีสังเคราะห์ 100%", d:"ตรวจคลัง ไม่มีเคมีเลย", s:"มกษ.9000"},
+    {t:"ห้าม GMO ห้ามฉายรังสี", d:"เมล็ดพันธุ์ + ปัจจัย ไม่ GMO", s:"มกษ.9000"},
+    {t:"Conversion Period 12+ เดือน", d:"หลักฐานวันเริ่มต้น", s:"มกษ.9000"},
+    {t:"Buffer Zone + แยกผลิตภัณฑ์", d:"กันปนเปื้อน + ตรวจสอบย้อนกลับ", s:"มกษ.9000"},
+  ]},
+];
+
+const ROLES = [
+  {id:"farmer", label:"เกษตรกร", icon:Sprout, c:C.pri, desc:"สิ่งที่ต้องทำในแปลง", data:ROLE_FARMER},
+  {id:"pdd", label:"ผู้พัฒนาโครงการ", icon:FileText, c:C.blue, desc:"สิ่งที่ต้องเตรียม 7 มาตรฐาน", data:ROLE_PDD},
+  {id:"vvb", label:"ผู้ทวนสอบ", icon:Shield, c:C.red, desc:"สิ่งที่ต้องตรวจ 7 มาตรฐาน", data:ROLE_VVB},
+];
+
+const InspectTab = () => {
+  const [role, setRole] = useState("farmer");
+  const [done, setDone] = useState({});
+  const [openSec, setOpenSec] = useState(null);
+
+  const cur = ROLES.find(r=>r.id===role);
+  const totalItems = cur.data.reduce((s,sec)=>s+sec.items.length,0);
+  const doneItems = cur.data.reduce((s,sec,si)=>s+sec.items.filter((_,ii)=>done[`${role}-${si}-${ii}`]).length,0);
+  const pct = totalItems>0?Math.round((doneItems/totalItems)*100):0;
+
+  return (
+    <div>
+      {/* Role Tabs */}
+      <div className="flex rounded-2xl overflow-hidden mb-4" style={{border:`1px solid ${C.bdr}`}}>
+        {ROLES.map(r=>{
+          const Icon=r.icon; const active=role===r.id;
+          return (
+            <button key={r.id} onClick={()=>setRole(r.id)}
+              className="flex-1 flex flex-col items-center gap-1 py-3 px-1"
+              style={{background:active?r.c:"#fafafa", color:active?"#fff":C.mid, border:"none", cursor:"pointer"}}>
+              <Icon size={20}/>
+              <span className="text-xs font-bold leading-tight text-center">{r.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Progress */}
+      <Card hl>
+        <div className="flex items-center gap-4">
+          <ProgressRing pct={pct} color={cur.c}/>
+          <div className="flex-1">
+            <p className="font-bold text-base" style={{color:cur.c}}>{cur.desc}</p>
+            <p className="text-2xl font-bold mt-1" style={{color:cur.c}}>{doneItems}/{totalItems}</p>
+            <p className="text-sm" style={{color:C.mid}}>
+              {pct===0?"ยังไม่ได้เริ่ม":pct<40?"กำลังดำเนินการ":pct<80?"ใกล้ครบแล้ว":pct<100?"เกือบเสร็จ!":"ครบทุกรายการ!"}
+            </p>
+          </div>
+        </div>
+      </Card>
+
+      {/* Sections */}
+      {cur.data.map((sec,si)=>{
+        const secDone = sec.items.filter((_,ii)=>done[`${role}-${si}-${ii}`]).length;
+        const isOpen = openSec===`${role}-${si}`;
+        return (
+          <div key={`${role}-${si}`} className="rounded-2xl mb-3 overflow-hidden" style={{border:`1px solid ${C.bdr}`}}>
+            {/* Section Header */}
+            <button onClick={()=>setOpenSec(isOpen?null:`${role}-${si}`)}
+              className="w-full flex items-center gap-3 p-4"
+              style={{background:isOpen?sec.c:"#fafafa", color:isOpen?"#fff":C.dark, border:"none", cursor:"pointer", textAlign:"left"}}>
+              <span className="flex-1 font-bold text-base">{sec.h}</span>
+              <span className="text-xs font-bold px-2 py-1 rounded-full"
+                style={{background:isOpen?"rgba(255,255,255,0.25)":(secDone===sec.items.length?"#C8E6C9":"#FFF3E0"),
+                  color:isOpen?"#fff":(secDone===sec.items.length?C.pri:C.orange)}}>
+                {secDone}/{sec.items.length}
+              </span>
+              <Ic icon={isOpen?ChevronDown:ChevronRight} size={18} color={isOpen?"#fff":C.light}/>
+            </button>
+
+            {/* Items */}
+            {isOpen && sec.items.map((item,ii)=>{
+              const k=`${role}-${si}-${ii}`; const checked=done[k];
+              const isDrone = item.d && item.d.includes("[Drone");
+              return (
+                <div key={ii} className="flex items-start gap-3 px-4 py-3"
+                  style={{background:checked?`${sec.c}08`:"#fff", borderTop:`1px solid ${C.bdr}`, cursor:"pointer"}}
+                  onClick={()=>setDone(p=>({...p,[k]:!p[k]}))}>
+                  {checked
+                    ? <Ic icon={CircleCheck} size={22} color={sec.c}/>
+                    : <Ic icon={Circle} size={22} color={C.light}/>}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start gap-1 flex-wrap">
+                      <span className={`font-bold text-sm ${checked?"line-through opacity-50":""}`} style={{color:C.dark}}>
+                        {item.t}
+                      </span>
+                      {isDrone && (
+                        <span className="text-xs font-bold px-1.5 py-0.5 rounded"
+                          style={{background:"#E3F2FD", color:C.blue, whiteSpace:"nowrap", lineHeight:1}}>DRONE</span>
+                      )}
+                    </div>
+                    <div className="text-xs mt-1" style={{color:C.mid}}>{item.d?item.d.replace(/\s*\[Drone.*?\]/g,""):""}</div>
+                    <div className="text-xs mt-0.5 font-bold" style={{color:`${sec.c}99`}}>{item.s}</div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+
+      {/* Schedule (farmer only) */}
+      {role==="farmer" && (
+        <Card>
+          <div className="flex items-center gap-2 mb-2">
+            <Ic icon={CalendarDays} size={18} color={C.orange}/>
+            <span className="font-bold text-base" style={{color:C.orange}}>กำหนดวันตรวจ</span>
+          </div>
+          <div className="space-y-2">
+            {[
+              {t:"ตรวจแปลงครั้งที่ 1 (สุ่มตรวจ)", w:"ก.ย.-ต.ค. 69", s:"SRP + Gold Standard + IFOAM"},
+              {t:"ตรวจเอกสาร + บันทึก MRV", w:"ต.ค.-พ.ย. 69", s:"ทุกมาตรฐาน"},
+              {t:"ประกาศผล SRP + IFOAM", w:"ธ.ค. 69 - มี.ค. 70", s:"SRP + IFOAM"},
+              {t:"Carbon Credit ออก", w:"กลาง ปี 70-71", s:"Gold Standard"},
+            ].map((d,i)=>(
+              <div key={i} className="flex items-start gap-2 text-sm">
+                <Ic icon={CircleDot} size={14} color={C.orange}/>
+                <div>
+                  <span style={{color:C.dark}}><b>{d.t}</b></span>
+                  <span style={{color:C.mid}}> — {d.w}</span>
+                  <div className="text-xs" style={{color:C.blue}}>{d.s}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+};
+
+/* ═══════════════════════════════════════════
+   TAB 4: ข่าวสาร
+   ═══════════════════════════════════════════ */
+const NewsTab = () => {
+  const news = [
+    {date:"28 มี.ค. 69", title:"เปิดรับสมัครรอบ 2 แล้ว!", body:"ชาวนาที่สนใจเข้าโครงการเกษตรฟื้นฟูรอบ 2 สมัครได้ถึง 15 เม.ย. 69 ติดต่อพนักงานประจำพื้นที่", icon:Star, c:C.pri},
+    {date:"20 มี.ค. 69", title:"อบรม BioChar + ผลิตภัณฑ์ Humate USA", body:"อบรมการใช้ BioChar + OSS + OJG วันที่ 5 เม.ย. 69 เวลา 9:00 น. ที่ศาลากลางหมู่บ้าน", icon:Leaf, c:C.brown},
+    {date:"15 มี.ค. 69", title:"ธ.ก.ส. อนุมัติสินเชื่อสีเขียวรอบแรก", body:"ชาวนา 47 ราย ได้รับอนุมัติสินเชื่อสีเขียวแล้ว ดอกเบี้ย 2% ต่ำกว่าปกติ", icon:BadgeCheck, c:C.blue},
+    {date:"1 มี.ค. 69", title:"ราคา Carbon Credit ปี 69 ปรับขึ้น", body:"ราคาคาร์บอนเครดิตปรับขึ้นเป็น 35-45 USD/ตัน จากปีก่อน 30-40 USD/ตัน", icon:TrendingUp, c:C.gold},
+  ];
+
+  return (
+    <div>
+      <div className="flex items-center gap-2 mb-3">
+        <Ic icon={Newspaper} size={22} color={C.orange}/>
+        <h2 className="text-lg font-bold" style={{color:C.orange}}>ข่าวสาร Update</h2>
+      </div>
+      <p className="text-sm mb-4" style={{color:C.mid}}>ข่าวล่าสุดจากโครงการ</p>
+
+      {news.map((n,i)=>(
+        <Card key={i}>
+          <div className="flex items-start gap-3">
+            <div className="w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0" style={{background:`${n.c}12`}}>
+              <Ic icon={n.icon} size={22} color={n.c}/>
+            </div>
+            <div className="flex-1">
+              <div className="flex items-center gap-2 mb-1">
+                <Ic icon={Clock} size={12} color={C.light}/>
+                <span className="text-xs" style={{color:C.light}}>{n.date}</span>
+              </div>
+              <div className="font-bold text-base" style={{color:C.dark}}>{n.title}</div>
+              <div className="text-sm mt-1" style={{color:C.mid}}>{n.body}</div>
+            </div>
+          </div>
+        </Card>
+      ))}
+    </div>
+  );
+};
+
+/* ═══════════════════════════════════════════
+   TAB 5: ติดต่อ
+   ═══════════════════════════════════════════ */
+const ContactTab = () => {
+  const contacts = [
+    {name:"สมชาย เจ้าหน้าที่ประจำพื้นที่", role:"ดูแลแปลงนา + ช่วยเรื่องเทคนิค AWD, BioChar", phone:"081-234-5678", line:"somchai_regen"},
+    {name:"วิภา ผู้ประสานงานโครงการ", role:"เอกสาร + การเงิน + สินเชื่อ ธ.ก.ส.", phone:"089-876-5432", line:"wipa_project"},
+    {name:"ดร.ประเสริฐ ที่ปรึกษาเกษตร", role:"ปรึกษาเรื่อง SRP, IFOAM, Gold Standard, Humate USA", phone:"086-555-1234", line:"dr.prasert"},
+  ];
+
+  return (
+    <div>
+      <div className="flex items-center gap-2 mb-3">
+        <Ic icon={Phone} size={22} color={C.teal}/>
+        <h2 className="text-lg font-bold" style={{color:C.teal}}>ติดต่อขอความช่วยเหลือ</h2>
+      </div>
+      <p className="text-sm mb-4" style={{color:C.mid}}>โทรหรือแชท LINE ได้เลย!</p>
+
+      {contacts.map((ct,i)=>(
+        <Card key={i}>
+          <div className="mb-3">
+            <div className="font-bold text-lg" style={{color:C.dark}}>{ct.name}</div>
+            <div className="text-sm" style={{color:C.mid}}>{ct.role}</div>
+          </div>
+          <div className="space-y-2">
+            <a href={`tel:${ct.phone}`} className="flex items-center gap-3 rounded-xl p-3 no-underline" style={{background:`${C.pri}08`, border:`1px solid ${C.pri}25`}}>
+              <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{background:C.pri}}>
+                <Ic icon={Phone} size={20} color="#fff"/>
+              </div>
+              <div>
+                <div className="text-xs" style={{color:C.mid}}>โทรศัพท์</div>
+                <div className="font-bold text-base" style={{color:C.pri}}>{ct.phone}</div>
+              </div>
+              <div className="ml-auto"><Ic icon={ArrowRight} size={18} color={C.pri}/></div>
+            </a>
+            <div className="flex items-center gap-3 rounded-xl p-3" style={{background:`${C.priL}08`, border:`1px solid ${C.priL}25`}}>
+              <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{background:C.priL}}>
+                <Ic icon={MessageCircle} size={20} color="#fff"/>
+              </div>
+              <div>
+                <div className="text-xs" style={{color:C.mid}}>LINE ID</div>
+                <div className="font-bold text-base" style={{color:C.priL}}>@{ct.line}</div>
+              </div>
+              <div className="ml-auto"><Ic icon={ArrowRight} size={18} color={C.priL}/></div>
+            </div>
+          </div>
+        </Card>
+      ))}
+
+      <Card hl>
+        <div className="text-center text-sm" style={{color:C.pri}}>
+          <Ic icon={Clock} size={16} color={C.pri}/>
+          <p className="font-bold mt-1">เวลาทำการ: จันทร์-ศุกร์ 8:00-17:00 น.</p>
+          <p style={{color:C.mid}}>กรณีเร่งด่วน โทรได้ตลอด 24 ชม.</p>
+        </div>
+      </Card>
+    </div>
+  );
+};
+
+/* ═══════════════════════════════════════════
+   MAIN APP
+   ═══════════════════════════════════════════ */
+const NAV = [
+  {id:"home", icon:Home, l:"หน้าหลัก"},
+  {id:"plan", icon:CalendarDays, l:"แผนงาน"},
+  {id:"news", icon:Newspaper, l:"ข่าวสาร"},
+  {id:"contact", icon:Phone, l:"ติดต่อ"},
+];
+
+const PAGES = {home:HomeTab, plan:PlanTab, news:NewsTab, contact:ContactTab};
+const TITLES = {home:"เกษตรฟื้นฟู", plan:"แผนงาน", news:"ข่าวสาร", contact:"ติดต่อ"};
+
+function App() {
+  const [tab, setTab] = useState("home");
+  const Page = PAGES[tab];
+
+  return (
+    <div style={{
+      maxWidth:430,
+      margin:"0 auto",
+      background:C.bg,
+      fontFamily:"-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif",
+      minHeight:"100vh",
+      position:"relative",
+      paddingBottom:72,
+    }}>
+      {/* Header */}
+      <div style={{
+        position:"sticky", top:0, zIndex:50,
+        background:C.pri,
+        paddingTop:"env(safe-area-inset-top,0px)",
+      }}>
+        <div style={{height:48, display:"flex", alignItems:"center", gap:8, paddingLeft:16, paddingRight:16}}>
+          <Ic icon={Leaf} size={22} color="#fff"/>
+          <span style={{flex:1, color:"#fff", fontWeight:"bold", fontSize:16}}>{TITLES[tab]}</span>
+          <span style={{color:"#ffffff80", fontSize:11, fontWeight:"bold"}}>v{APP_VERSION}</span>
+        </div>
+      </div>
+
+      {/* Content */}
+      <div style={{padding:"12px 16px 0 16px"}}>
+        <Page/>
+      </div>
+
+      {/* Bottom Nav */}
+      <div style={{
+        position:"fixed", bottom:0, left:"50%", transform:"translateX(-50%)",
+        width:"100%", maxWidth:430, zIndex:50,
+        background:C.white, borderTop:`1px solid ${C.bdr}`,
+        paddingBottom:"env(safe-area-inset-bottom,0px)",
+      }}>
+        <div style={{display:"flex", height:60}}>
+          {NAV.map(n=>(
+            <button key={n.id} onClick={()=>setTab(n.id)}
+              style={{
+                flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center",
+                gap:2, background:"none", border:"none", cursor:"pointer", padding:0,
+              }}>
+              <Ic icon={n.icon} size={22} color={tab===n.id?C.pri:C.light}/>
+              <span style={{fontSize:11, fontWeight:tab===n.id?"bold":"normal", color:tab===n.id?C.pri:C.light}}>{n.l}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<App />);
+</script>
+</body>
+</html>
